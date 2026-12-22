@@ -28,6 +28,7 @@ apps/server/src/
   validation.ts               TypeBox schema: FeatureIn (GeoJSON Feature), FeaturePatch (Merge Patch), GeomType, Layer/Table/Record
   routes/features.ts          CRUD /api/features — ตรวจรูปทรงด้วย ST_IsValid → 422
   routes/{auth,groups,notifications}.ts
+  routes/demo.ts              GET /api/demo/points: หมุดตัวอย่าง 2 จุด (GeoJSON, ไม่ต้อง login) ใช้เป็น Upstream ทดสอบ ORYCA Gateway
   routes/oryca.ts             POST /api/auth/oryca: ตรวจ id_token ของ ORYCA (jose + JWKS) → หา/สร้างบัญชีจาก sub (oryca_identities) → คืน token_hash ให้เว็บ verifyOtp เป็น Supabase session
   db/schema.ts                groups, profiles, invitations, notifications, features (geom = geometry 4326), layers, related_tables, related_records
   routes/layers.ts            layer + ตารางย่อย (/api/layers, /api/related-tables) — เขียนได้เฉพาะเจ้าของ group
@@ -56,7 +57,7 @@ apps/web/src/
 ```
 
 ## กฎ/แนวคิดที่ต้องรู้
-- **API features ต้อง login** (Bearer token) ยกเว้น `/api/health`, `/api/auth/signup`; เห็นเฉพาะ feature ใน group ตัวเอง (group อื่น = 404)
+- **API features ต้อง login** (Bearer token) ยกเว้น `/api/health`, `/api/auth/signup`, `/api/auth/oryca`, `/api/demo/points`; เห็นเฉพาะ feature ใน group ตัวเอง (group อื่น = 404)
 - แก้/ลบได้เมื่อเป็นเจ้าของ feature หรือเจ้าของ group → ไม่งั้น 403 (ฝั่งเว็บใช้ `canModifyOwner` ใน App.tsx)
   ข้อยกเว้น: **สมาชิกทุกคนใน group ดับเบิลคลิกใส่/แก้ค่าหัวข้อ layer (PATCH เฉพาะ key `f_xxxx`) และค่าในแถวตารางย่อยที่มีอยู่ได้ทุก feature** — เพิ่ม/ลบแถว + จัดการ layer/คอลัมน์ = เจ้าของ group เท่านั้น
 - **PATCH = JSON Merge Patch (RFC 7396)**: ส่งเฉพาะที่เปลี่ยน, `null` ใน properties = ลบ key; เว็บส่งเฉพาะ diff (ดู `save` ใน App.tsx)

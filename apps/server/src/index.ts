@@ -2,6 +2,7 @@ import { Elysia } from 'elysia'
 import { openapi } from '@elysiajs/openapi'
 import { authRoutes } from './routes/auth'
 import { orycaRoutes } from './routes/oryca'
+import { demoRoutes } from './routes/demo'
 import { featuresRoutes } from './routes/features'
 import { groupRoutes } from './routes/groups'
 import { layerPrefRoutes } from './routes/layerPrefs'
@@ -28,6 +29,7 @@ export const app = new Elysia({ prefix: '/api' })
   .get('/health', () => ({ status: 'ok' }))
   .use(authRoutes)
   .use(orycaRoutes)
+  .use(demoRoutes)
   .use(featuresRoutes)
   .use(layerRoutes)
   .use(layerPrefRoutes)
