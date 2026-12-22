@@ -5,12 +5,16 @@ import path from 'node:path'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  // อ่าน .env ที่ root (ทุกชื่อ) แต่ส่งให้หน้าเว็บเฉพาะ URL + anon key ของ Supabase
-  // SUPABASE_SECRET_KEY ห้ามหลุดมาฝั่งเว็บเด็ดขาด — จึงไม่ใช้ envPrefix 'SUPABASE_'
+  // อ่าน .env ที่ root (ทุกชื่อ) แต่ส่งให้หน้าเว็บเฉพาะค่าที่เขียนชื่อไว้ใน exposed เท่านั้น
+  // SUPABASE_SECRET_KEY (และ secret อื่นในอนาคต) ห้ามหลุดมาฝั่งเว็บเด็ดขาด — จึงไม่ใช้ envPrefix
   const env = { ...loadEnv(mode, import.meta.dirname, ''), ...process.env }
   const exposed = {
     VITE_SUPABASE_URL: env.VITE_SUPABASE_URL ?? env.SUPABASE_URL ?? '',
     VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY ?? env.SUPABASE_ANON_KEY ?? '',
+    // Login ผ่าน ORYCA (Public client + PKCE) — ไม่มีความลับ ส่งให้เว็บได้
+    VITE_ORYCA_DISCOVERY_URL: (env.ORYCA_DISCOVERY_URL ?? '').trim(),
+    VITE_ORYCA_ISSUER: (env.ORYCA_ISSUER ?? '').trim(),
+    VITE_ORYCA_CLIENT_ID: (env.ORYCA_CLIENT_ID ?? '').trim(),
   }
 
   return {
@@ -22,6 +26,9 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: { '@': path.resolve(import.meta.dirname, 'apps/web/src') } },
     plugins: [react(), tailwindcss()],
     server: {
+      // redirect URI ที่ลงทะเบียนใน ORYCA ผูกกับพอร์ตนี้ — พอร์ตไม่ว่างให้ error แทนการย้ายไป 5174 เงียบๆ (login จะพัง)
+      port: 5173,
+      strictPort: true,
       // dev: ส่ง /api ต่อไปที่ Elysia (bun run dev:api)
       proxy: { '/api': 'http://localhost:3000' },
     },

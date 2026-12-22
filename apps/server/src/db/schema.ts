@@ -203,3 +203,19 @@ export const userLayerPreferences = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.layerId] })]
 )
+
+// บัญชีที่ login ผ่าน ORYCA (OIDC) — จับคู่ sub ของ ORYCA กับบัญชีของเรา (1 sub = 1 บัญชี)
+// login ครั้งแรกสร้างบัญชี + group ให้อัตโนมัติ, ครั้งต่อไปหาจาก (issuer, sub)
+export const orycaIdentities = pgTable(
+  'oryca_identities',
+  {
+    issuer: text('issuer').notNull(),
+    sub: text('sub').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.issuer, t.sub] })]
+)
