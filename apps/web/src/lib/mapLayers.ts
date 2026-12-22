@@ -11,6 +11,9 @@ export const CROSSHAIR = "crosshair";
 // ความสูงภูมิประเทศ (ใช้ทั้งยกพื้นแผนที่เป็นภูเขา และวาดเงาภูเขา hillshade)
 export const DEM = "terrain-dem";
 const HILLSHADE = "hillshade";
+// หมุดจาก ORYCA Gateway (ดูอย่างเดียว ไม่อยู่ใน HIT_LAYERS → คลิก/แก้ไม่ได้)
+const ORYCA_POINTS = "oryca-points";
+const ORYCA_COLOR = "#7c3aed";
 
 /** layer ที่คลิก/hover แล้วถือว่าโดน feature */
 export const HIT_LAYERS = ["shape-fill", "shape-line", "point"];
@@ -118,6 +121,29 @@ export function addFeatureLayers(map: MlMap) {
     },
   });
 
+  // หมุดจาก ORYCA: สีม่วง + ชื่อใต้หมุด (อยู่ใต้ layer ของผู้ใช้)
+  map.addSource(ORYCA_POINTS, { type: "geojson", data: empty });
+  map.addLayer({
+    id: "oryca-point",
+    type: "circle",
+    source: ORYCA_POINTS,
+    paint: { "circle-color": ORYCA_COLOR, "circle-radius": 9, "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
+  });
+  map.addLayer({
+    id: "oryca-label",
+    type: "symbol",
+    source: ORYCA_POINTS,
+    layout: {
+      "text-field": ["coalesce", ["get", "name"], ""],
+      "text-font": LABEL_FONT,
+      "text-size": 13,
+      "text-anchor": "top",
+      "text-offset": [0, 1],
+      "text-allow-overlap": true, // ชื่อสถานที่ของแผนที่ฐานบังไม่ได้
+    },
+    paint: { "text-color": ORYCA_COLOR, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+  });
+
   // preview ตอนวาดบนมือถือ: รูปที่วางจุดแล้ว (fill/line) + เส้นประไปยังกากบาท (guide) + จุดยอด (vertex)
   map.addLayer({
     id: "crosshair-fill",
@@ -177,6 +203,9 @@ const featureSource = (map: MlMap, item: Pick<Item, "type" | "props">) => {
   const own = item.props.layerId === undefined ? undefined : lyrSource(item.props.layerId);
   return own && map.getSource(own) ? own : sourceOf(item.type);
 };
+
+/** หมุดจาก ORYCA Gateway ([] = ซ่อน) */
+export const setOrycaPoints = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, ORYCA_POINTS, features);
 
 export const setCrosshairData = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, CROSSHAIR, features);
 

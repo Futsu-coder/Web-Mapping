@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
     VITE_ORYCA_DISCOVERY_URL: (env.ORYCA_DISCOVERY_URL ?? '').trim(),
     VITE_ORYCA_ISSUER: (env.ORYCA_ISSUER ?? '').trim(),
     VITE_ORYCA_CLIENT_ID: (env.ORYCA_CLIENT_ID ?? '').trim(),
+    VITE_ORYCA_POINTS_URL: (env.ORYCA_POINTS_URL ?? '').trim(),
   }
 
   return {

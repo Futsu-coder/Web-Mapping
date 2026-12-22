@@ -38,6 +38,7 @@ apps/shared/                  ใช้ร่วม web+server: auth.ts, layers.
 apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
   lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
+  lib/orycaGateway.ts         ปุ่ม "แสดงหมุดจาก ORYCA" (MapControls): เรียก Service ผ่าน Gateway (`ORYCA_POINTS_URL`) ด้วย access_token ของ ORYCA → hooks/useOrycaPoints.ts วาดเป็นชั้น `oryca-point` (ดูอย่างเดียว ไม่เข้า items) โหลดเฉพาะตอนกด ไม่เปลืองโควตา; ปุ่มเห็นเฉพาะคนที่ login ผ่าน ORYCA (`viaOryca` ใน App)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)
   hooks/useFeatureData.ts     โหลด feature (API / localStorage) + ฟัง Realtime → items ใน App

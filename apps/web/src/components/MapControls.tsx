@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Map as MlMap } from "maplibre-gl";
-import { CompassIcon, MinusIcon, PlusIcon, TableIcon } from "lucide-react";
+import { CloudDownloadIcon, CompassIcon, Loader2Icon, MinusIcon, PlusIcon, TableIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ const CARD = "bg-card rounded-xl shadow-float border border-black/5";
  * กลุ่มควบคุมมุมมอง (ขวาล่าง): ปุ่ม 3D ปุ่มเดียว (กดครั้งแรกเป็น 3D กดซ้ำกลับ 2D), เข็มทิศ reset ทิศ (เฉพาะตอน 3D),
  * ซูม +/− (เฉพาะจอคอม) + ปุ่มเปิด/ปิด Attribute table (ส่ง onToggleTable มาเท่านั้น)
  * paused = แอปบังคับให้แผนที่แบนชั่วคราว (เช่น ตอนดูรายละเอียด) → ปุ่ม 3D จางลงพร้อมป้ายอธิบาย
+ * + ปุ่มแสดง/ซ่อนหมุดจาก ORYCA (ส่ง onToggleOryca มาเท่านั้น)
  * hide3D = ระหว่างวาด/สร้าง/แก้/ย้าย ซ่อนปุ่ม 3D ไปเลย
  */
 export default function MapControls({
@@ -23,6 +24,9 @@ export default function MapControls({
   className,
   tableOpen,
   onToggleTable,
+  orycaOn = false,
+  orycaLoading = false,
+  onToggleOryca,
 }: {
   map: MlMap | null;
   is3D: boolean;
@@ -36,6 +40,10 @@ export default function MapControls({
   /** Attribute table — ไม่ส่ง = ไม่มีปุ่ม */
   tableOpen?: boolean;
   onToggleTable?: () => void;
+  /** หมุดจาก ORYCA Gateway — ไม่ส่ง = ไม่มีปุ่ม */
+  orycaOn?: boolean;
+  orycaLoading?: boolean;
+  onToggleOryca?: () => void;
 }) {
   const [bearing, setBearing] = useState(0);
   const [tipOpen, setTipOpen] = useState(false);
@@ -48,6 +56,7 @@ export default function MapControls({
 
   const showCompass = is3D && !paused;
   const size = compact ? "size-12" : "size-11";
+  const orycaLabel = orycaOn ? "ซ่อนหมุดจาก ORYCA" : "แสดงหมุดจาก ORYCA";
   const toggle3DLabel = is3D ? "กลับเป็นมุมมอง 2D" : "มุมมอง 3D";
 
   return (
@@ -113,6 +122,29 @@ export default function MapControls({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="left">{tableOpen ? "ปิดตาราง" : "เปิดตาราง (Attribute table)"}</TooltipContent>
+        </Tooltip>
+      )}
+
+      {onToggleOryca && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={orycaOn ? "default" : "ghost"}
+              aria-pressed={orycaOn}
+              aria-label={orycaLabel}
+              aria-busy={orycaLoading}
+              disabled={orycaLoading}
+              className={cn(
+                CARD,
+                size,
+                orycaOn ? "border-transparent bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-card",
+              )}
+              onClick={onToggleOryca}
+            >
+              {orycaLoading ? <Loader2Icon className="animate-spin" /> : <CloudDownloadIcon />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{orycaLabel}</TooltipContent>
         </Tooltip>
       )}
 

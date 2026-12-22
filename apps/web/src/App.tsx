@@ -16,6 +16,7 @@ import {
 import AttributeTable from "./components/AttributeTable";
 import AuthDialog from "./components/AuthDialog";
 import { logoutOryca } from "./lib/oryca";
+import { orycaPointsEnabled } from "./lib/orycaGateway";
 import InvitationToasts from "./components/InvitationToasts";
 import NotificationBell from "./components/NotificationBell";
 import FeatureEditor from "./components/FeatureEditor";
@@ -49,6 +50,7 @@ import { LoadingPill } from "./components/LoadingPill";
 import { mergeLoadState, PENDING_VIEW } from "./lib/loadState";
 import { useLayerPrefs } from "./hooks/useLayerPrefs";
 import { useMapEvents } from "./hooks/useMapEvents";
+import { useOrycaPoints } from "./hooks/useOrycaPoints";
 import { useIsMobile, useMediaQuery } from "./lib/useMediaQuery";
 import { bboxOf, centerOf, message, propsOf, sameGeometry, toStoredProps } from "./lib/featureMeta";
 import { setFeatureData, setItemState, setTerrainEnabled, syncLayerStack } from "./lib/mapLayers";
@@ -197,6 +199,8 @@ export default function App() {
   }, []);
 
   const userId = session?.user.id;
+  // เข้าสู่ระบบผ่าน ORYCA: บัญชีที่สร้างจาก ORYCA มี oryca_sub (routes/oryca.ts) และไม่มีรหัสผ่าน → เข้าทางอื่นไม่ได้
+  const viaOryca = Boolean(session?.user.user_metadata?.oryca_sub);
 
   // ไม่ได้ใช้งานเกิน 1 วัน → ออกจากระบบอัตโนมัติ (ตรวจตั้งแต่เปิดหน้าเว็บ ก่อนโหลดข้อมูล)
   useEffect(() => {
@@ -809,9 +813,7 @@ export default function App() {
 
   const logout = async () => {
     closeSelection();
-    // บัญชีที่สร้างจาก ORYCA มี oryca_sub (routes/oryca.ts) → ต้องออกจาก ORYCA ด้วย
-    const viaOryca = Boolean(session?.user.user_metadata?.oryca_sub);
-    // รอ signOut เสร็จก่อน เพราะ logoutOryca อาจพาออกไปหน้า ORYCA ทันที
+    // บัญชีจาก ORYCA ต้องออกจาก ORYCA ด้วย — รอ signOut เสร็จก่อน เพราะ logoutOryca อาจพาออกไปหน้า ORYCA ทันที
     await supabase?.auth.signOut();
     await logoutOryca(viaOryca);
   };
@@ -987,6 +989,33 @@ export default function App() {
     const listW = panelOpen ? (document.querySelector<HTMLElement>("[data-feature-panel]")?.offsetWidth ?? 0) : 0;
     const detailW = document.querySelector<HTMLElement>("[data-detail-panel]")?.offsetWidth ?? 0;
     return { ...pad, left: listW ? listW + 40 : 40, right: detailW ? detailW + 40 : 40 };
+  };
+
+  // ---------- หมุดจาก ORYCA Gateway ----------
+  const orycaPins = useOrycaPoints(ctx, userId ?? "guest");
+  const toggleOrycaPins = async () => {
+    if (orycaPins.visible) return orycaPins.hide();
+    setError(null);
+    try {
+      const points = await orycaPins.show();
+      notifyInfo(`แสดงหมุดจาก ORYCA ${points.length} จุดแล้ว`);
+      const map = mapRef.current;
+      // เว้นขอบเพิ่มจากปกติ: ปุ่มขวาล่าง, แถบบน/แถบล่างของมือถือ และชื่อใต้หมุด จะได้ไม่บังหมุดริมๆ
+      const pad = visiblePadding();
+      const padding = {
+        top: isMobile ? 160 : 80,
+        left: (pad.left ?? 0) + 40,
+        right: Math.max(pad.right ?? 0, 100),
+        bottom: Math.max(pad.bottom ?? 0, isMobile ? 140 : 80),
+      };
+      const camera = map?.cameraForBounds(
+        bboxOf({ type: "LineString", coordinates: points.map((p) => p.geometry.coordinates) }),
+        { padding, maxZoom: 14, bearing: map.getBearing() },
+      );
+      if (camera) map?.easeTo(camera);
+    } catch (err) {
+      onError(err);
+    }
   };
 
   // เลื่อนกล้องตามที่ขอไว้ (requestFit) — รันหลัง effect mustBeFlat (ประกาศไว้ก่อนหน้า) และหลังการ์ด/sheet อยู่ใน DOM แล้ว
@@ -1242,6 +1271,10 @@ export default function App() {
               className={className}
               tableOpen={tableOpen}
               onToggleTable={() => (tableOpen ? setTableOpen(false) : openTable())}
+              orycaOn={orycaPins.visible}
+              orycaLoading={orycaPins.loading}
+              // เฉพาะคนที่ login ผ่าน ORYCA — login ปกติ / โหมดทดลองไม่มี access_token ของ ORYCA จึงไม่เห็นปุ่ม
+              onToggleOryca={orycaPointsEnabled && viaOryca ? () => void toggleOrycaPins() : undefined}
             />
           );
           const layerHint: Partial<Record<DrawShape, string>> = {};
