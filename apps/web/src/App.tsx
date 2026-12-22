@@ -15,7 +15,7 @@ import {
 } from "./api";
 import AttributeTable from "./components/AttributeTable";
 import AuthDialog from "./components/AuthDialog";
-import { clearOrycaSession } from "./lib/oryca";
+import { logoutOryca } from "./lib/oryca";
 import InvitationToasts from "./components/InvitationToasts";
 import NotificationBell from "./components/NotificationBell";
 import FeatureEditor from "./components/FeatureEditor";
@@ -807,10 +807,13 @@ export default function App() {
     setAuthOpen(true);
   };
 
-  const logout = () => {
+  const logout = async () => {
     closeSelection();
-    void supabase?.auth.signOut();
-    void clearOrycaSession(); // login ผ่าน ORYCA → ลบ token ของ ORYCA ที่เก็บไว้ด้วย
+    // บัญชีที่สร้างจาก ORYCA มี oryca_sub (routes/oryca.ts) → ต้องออกจาก ORYCA ด้วย
+    const viaOryca = Boolean(session?.user.user_metadata?.oryca_sub);
+    // รอ signOut เสร็จก่อน เพราะ logoutOryca อาจพาออกไปหน้า ORYCA ทันที
+    await supabase?.auth.signOut();
+    await logoutOryca(viaOryca);
   };
 
   // ---------- เครื่องมือวาด ----------

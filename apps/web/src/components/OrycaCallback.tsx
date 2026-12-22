@@ -7,7 +7,11 @@ import { finishOrycaLogin } from "../lib/oryca";
 /** แปลง error ที่เจอบ่อยของ oidc-client-ts / ORYCA เป็นภาษาไทย ที่เหลือแสดงข้อความเดิม */
 function friendly(err: unknown) {
   const msg = message(err);
-  const code = (err as { error?: string }).error; // ErrorResponse จาก ORYCA (?error=...)
+  // ErrorResponse จาก ORYCA (?error=...&error_description=...)
+  const { error: code, error_description: detail } = err as { error?: string; error_description?: string };
+  // access_denied มี 2 แบบ: บัญชีไม่มีสิทธิ์ใช้แอป (ORYCA เด้งกลับทันทีถ้า login ค้างไว้) กับผู้ใช้กดยกเลิกเอง
+  if (/no access/i.test(detail ?? ""))
+    return "บัญชี ORYCA นี้ยังไม่ได้รับสิทธิ์ใช้แอปนี้ กรุณาติดต่อผู้ดูแล หรือออกจากระบบ ORYCA แล้วเข้าด้วยบัญชีอื่น";
   if (code === "access_denied") return "ยกเลิกการเข้าสู่ระบบที่หน้า ORYCA";
   if (/No matching state/i.test(msg)) return "ลิงก์นี้หมดอายุหรือถูกใช้ไปแล้ว กรุณากด Login with ORYCA ใหม่";
   if (err instanceof TypeError) return "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";

@@ -1,6 +1,6 @@
 # Roadmap — ต่อ Web Mapping App กับ ORYCA
 
-> อัปเดตล่าสุด: 2026-12-18 · branch ปัจจุบัน `feat/oryca-login`
+> อัปเดตล่าสุด: 2026-12-22 · branch ปัจจุบัน `feat/oryca-login`
 
 สัญลักษณ์: ✅ เสร็จ · 🚧 กำลังทำ · ⬜ ยังไม่เริ่ม
 
@@ -42,24 +42,26 @@
 - ✅ ติดตั้ง `oidc-client-ts`
 - ✅ `vite.config.ts` ส่ง `ORYCA_DISCOVERY_URL` / `ORYCA_ISSUER` / `ORYCA_CLIENT_ID` ให้เว็บ (ชื่อใน `.env` ไม่มี `VITE_`) + `strictPort: 5173`
 - ✅ เพิ่มช่อง ORYCA_* ใน `.env.example`
-- ⬜ แก้ `.env.example`: ใส่ค่า `OTEL_*` และคอมเมนต์ของ Supabase ที่หายไปกลับมา (ไม่ใส่ key จริง)
+- ⏭️ แก้ `.env.example` (ใส่ `OTEL_*` / คอมเมนต์ Supabase กลับ) — ข้าม
 
 **ฝั่งเว็บ**
 - ✅ `lib/oryca.ts` สร้าง `UserManager` (code + PKCE, scope `openid profile offline_access`)
 - ✅ ปุ่ม "Login with ORYCA" ในหน้า login (`AuthDialog`) — ทดสอบแล้ว: กดแล้วไปถึงหน้า login ของ ORYCA
 - ✅ หน้า `/auth/callback` (`OrycaCallback`, เช็ก path ใน `main.tsx`) รับ code → แลก token → ส่ง id_token ไป server → ตั้ง Supabase session → กลับไปหน้าแผนที่
 - 🚧 เก็บ access/refresh token ของ ORYCA (เก็บใน sessionStorage + `automaticSilentRenew` แล้ว ยังไม่ได้ทดสอบจริง) ไว้ใช้เรียก Gateway (เฟส 3) + ต่ออายุอัตโนมัติ (access_token อายุ 15 นาที)
-- 🚧 Logout: ลบ token ของ ORYCA ในเครื่องแล้ว — ยังไม่ไป `end_session` (ต้องลงทะเบียน post-logout redirect URI ก่อน)
+- ✅ Logout: บัญชีที่มาจาก ORYCA (ดู `oryca_sub` ใน user_metadata) → `signoutRedirect` ไป `end_session` แล้วกลับ `http://localhost:5173/` (`logoutOryca` ใน `lib/oryca.ts`) — ลงทะเบียน post-logout redirect URI ใน Console แล้ว
 
 **ฝั่ง server**
-- 🚧 ตาราง `oryca_identities` (เขียนใน schema + `sql/oryca.sql` แล้ว ยังไม่ได้รัน) (`sub` → `user_id`) ใน `db/schema.ts` + `db:push` + RLS
+- ✅ ตาราง `oryca_identities` (`sub` → `user_id`) + RLS (`sql/oryca.sql`) รันใน DB แล้ว
 - ✅ `POST /api/auth/oryca` (`routes/oryca.ts`): ตรวจ id_token ด้วย `jose` (issuer, audience = client_id, อายุ) → หา/สร้างบัญชี + profile/group → คืน session
 - ✅ error ที่ชัดเจน: token ผิด/หมดอายุ → 401
 
 **ทดสอบ (localhost)**
-- 🚧 login ครั้งแรก = สร้างบัญชีใหม่ ✅ (ทดสอบผ่าน 2026-12-18), ครั้งต่อไป = บัญชีเดิม ⬜
-- ⬜ login ด้วย email/password แบบเดิมยังใช้ได้
-- ⬜ รีเฟรชหน้าแล้ว session ยังอยู่, logout แล้วออกจริงทั้ง 2 ฝั่ง
+- ✅ login ครั้งแรก = สร้างบัญชีใหม่ (2026-12-18), ครั้งต่อไป = บัญชีเดิม (2026-12-22)
+- ✅ logout แล้ว login ORYCA ใหม่ = ได้บัญชีเดิม (2026-12-22)
+- ✅ login ด้วย username/password แบบเดิมยังใช้ได้ (2026-12-22)
+- ✅ รีเฟรชหน้าแล้ว session ยังอยู่ (2026-12-22)
+- ✅ logout แล้วออกจาก ORYCA ด้วย (`end_session`) (2026-12-22)
 
 ## เฟส 3 — เรียก API ผ่าน ORYCA Gateway ⬜
 
@@ -126,6 +128,8 @@
 - 🚧 จดข้อสังเกต: ใช้ง่าย/งงตรงไหน, คู่มือขาดอะไร (เช่น หาเมนูลงทะเบียนแอปไม่เจอตอนแรก, หัวข้อ 4.1–4.3 เป็นรูปล้วน)
 
 ## เรื่องที่ต้องจัดการ / ข้อสงสัยค้าง
+
+- ℹ️ ORYCA ตอบ `access_denied` "user has no access to this application" = บัญชีไม่อยู่ใน Package ที่ผูกกับแอป (เคยเกิด 2026-12-22 เพราะมีคนเพิ่ม Package) — หน้า callback แสดงข้อความ "ยังไม่ได้รับสิทธิ์" แล้ว
 
 - ⚠️ **ingest key ของ OTEL อยู่ใน `.env.example` บน `main` (ขึ้น git แล้ว)** → revoke/สร้าง key ใหม่ แล้วเก็บไว้ใน `.env` เท่านั้น
 - ❓ Gateway: query ที่ key ไม่อยู่ในตาราง Parameters ถูกส่งต่อไหม

@@ -65,7 +65,26 @@ export function finishOrycaLogin(): Promise<string> {
   return pending;
 }
 
-/** logout ฝั่งเรา: ลบ token ของ ORYCA ที่เก็บไว้ (ยังไม่ไป end_session ของ ORYCA — รอลงทะเบียน post-logout URI) */
-export async function clearOrycaSession() {
-  await oryca?.removeUser().catch(() => undefined);
+/** หน้าที่ ORYCA พากลับมาหลัง logout — ต้องลงทะเบียนเป็น post-logout redirect URI ใน ORYCA Console */
+const postLogoutUri = () => `${window.location.origin}/`;
+
+/**
+ * logout ออกจาก ORYCA ด้วย (end_session) — ไม่งั้น ORYCA ยังจำ session กด Login with ORYCA แล้วเข้าได้ทันทีโดยไม่ถามรหัส
+ * ใช้กับบัญชีที่สร้างจาก ORYCA (`viaOryca`) เท่านั้น: ดูจาก user_metadata ของ Supabase ไม่ใช่ token ใน sessionStorage
+ * เพราะ sessionStorage แยกต่อแถบ — login แถบหนึ่งแล้วไป logout อีกแถบจะไม่เจอ token
+ * เรียกหลัง signOut ของ Supabase แล้ว (หน้าเว็บกำลังจะย้ายไป ORYCA); ไปไม่ได้ → ลบ token ในเครื่องอย่างเดียว
+ */
+export async function logoutOryca(viaOryca: boolean) {
+  if (!oryca) return;
+  if (!viaOryca) {
+    await oryca.removeUser().catch(() => undefined);
+    return;
+  }
+  try {
+    const user = await oryca.getUser();
+    // signoutRedirect ลบ token ในเครื่องให้เอง; id_token_hint บอก ORYCA ว่าเป็นใคร (ไม่มี → ส่ง client_id แทน)
+    await oryca.signoutRedirect({ id_token_hint: user?.id_token, post_logout_redirect_uri: postLogoutUri() });
+  } catch {
+    await oryca.removeUser().catch(() => undefined);
+  }
 }
