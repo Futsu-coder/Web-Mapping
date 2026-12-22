@@ -15,6 +15,7 @@ import {
 } from "./api";
 import AttributeTable from "./components/AttributeTable";
 import AuthDialog from "./components/AuthDialog";
+import { clearOrycaSession } from "./lib/oryca";
 import InvitationToasts from "./components/InvitationToasts";
 import NotificationBell from "./components/NotificationBell";
 import FeatureEditor from "./components/FeatureEditor";
@@ -809,6 +810,7 @@ export default function App() {
   const logout = () => {
     closeSelection();
     void supabase?.auth.signOut();
+    void clearOrycaSession(); // login ผ่าน ORYCA → ลบ token ของ ORYCA ที่เก็บไว้ด้วย
   };
 
   // ---------- เครื่องมือวาด ----------

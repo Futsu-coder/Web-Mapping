@@ -28,6 +28,7 @@ apps/server/src/
   validation.ts               TypeBox schema: FeatureIn (GeoJSON Feature), FeaturePatch (Merge Patch), GeomType, Layer/Table/Record
   routes/features.ts          CRUD /api/features — ตรวจรูปทรงด้วย ST_IsValid → 422
   routes/{auth,groups,notifications}.ts
+  routes/oryca.ts             POST /api/auth/oryca: ตรวจ id_token ของ ORYCA (jose + JWKS) → หา/สร้างบัญชีจาก sub (oryca_identities) → คืน token_hash ให้เว็บ verifyOtp เป็น Supabase session
   db/schema.ts                groups, profiles, invitations, notifications, features (geom = geometry 4326), layers, related_tables, related_records
   routes/layers.ts            layer + ตารางย่อย (/api/layers, /api/related-tables) — เขียนได้เฉพาะเจ้าของ group
   routes/records.ts           แถวของตารางย่อย (/api/related-records) — สิทธิ์เดียวกับ feature (checkModify)
@@ -35,6 +36,7 @@ apps/server/sql/              schema.sql (เปิด PostGIS), realtime.sql (R
 apps/shared/                  ใช้ร่วม web+server: auth.ts, layers.ts (type หัวข้อ + checkValues / checkFields)
 apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
+  lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)
   hooks/useFeatureData.ts     โหลด feature (API / localStorage) + ฟัง Realtime → items ใน App

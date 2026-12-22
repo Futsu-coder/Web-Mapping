@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EyeIcon, EyeOffIcon, Loader2Icon, LockIcon, LogInIcon, TriangleAlertIcon, UserIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, KeyRoundIcon, Loader2Icon, LockIcon, LogInIcon, TriangleAlertIcon, UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import {
 import { signup } from "../api";
 import { message } from "../lib/featureMeta";
 import { markActive } from "../lib/idleLogout";
+import { oryca, startOrycaLogin } from "../lib/oryca";
 import { supabase } from "../lib/supabase";
 
 type Tab = "login" | "signup";
@@ -95,6 +96,19 @@ export default function AuthDialog({ onClose }: { onClose: () => void }) {
     } catch (err) {
       setError(message(err));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  // ออกจากเว็บไปหน้า login ของ ORYCA — ถ้าสำเร็จหน้านี้จะถูกแทนที่ จึงไม่ต้อง setBusy(false)
+  const loginWithOryca = async () => {
+    if (busy) return;
+    setBusy(true);
+    clearError();
+    try {
+      await startOrycaLogin();
+    } catch (err) {
+      setError(err instanceof TypeError ? NETWORK_ERROR : message(err));
       setBusy(false);
     }
   };
@@ -209,6 +223,20 @@ export default function AuthDialog({ onClose }: { onClose: () => void }) {
             </div>
             {!isLogin && <p className="text-xs text-muted-foreground">อย่างน้อย {PASSWORD_MIN} ตัวอักษร</p>}
           </div>
+
+          {isLogin && oryca && supabase && (
+            <>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                หรือ
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={loginWithOryca}>
+                <KeyRoundIcon data-icon="inline-start" />
+                Login with ORYCA
+              </Button>
+            </>
+          )}
 
           <DialogFooter className="flex-row items-center justify-end gap-3 border-t pt-4 sm:justify-end">
             <Button type="button" variant="ghost" className="h-11" onClick={onClose}>

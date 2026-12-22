@@ -145,6 +145,10 @@ export const layerApi = {
 export const signup = (username: string, password: string) =>
   request<{ username: string }>("/api/auth/signup", json("POST", { username, password }));
 
+/** ส่ง id_token ของ ORYCA ให้ server ตรวจ → token_hash สำหรับ supabase.auth.verifyOtp (ใช้ครั้งเดียว) */
+export const loginWithOryca = (idToken: string) =>
+  request<{ token_hash: string; username: string }>("/api/auth/oryca", json("POST", { id_token: idToken }));
+
 export const getMe = () => request<Me>("/api/me");
 
 export const renameGroup = (name: string) => request<Me["group"]>("/api/group", json("PATCH", { name }));
