@@ -11,7 +11,7 @@ const CARD = "bg-card rounded-xl shadow-float border border-black/5";
  * กลุ่มควบคุมมุมมอง (ขวาล่าง): ปุ่ม 3D ปุ่มเดียว (กดครั้งแรกเป็น 3D กดซ้ำกลับ 2D), เข็มทิศ reset ทิศ (เฉพาะตอน 3D),
  * ซูม +/− (เฉพาะจอคอม) + ปุ่มเปิด/ปิด Attribute table (ส่ง onToggleTable มาเท่านั้น)
  * paused = แอปบังคับให้แผนที่แบนชั่วคราว (เช่น ตอนดูรายละเอียด) → ปุ่ม 3D จางลงพร้อมป้ายอธิบาย
- * + ปุ่มแสดง/ซ่อนหมุดจาก ORYCA (ส่ง onToggleOryca มาเท่านั้น)
+ * + ปุ่มแสดง/ซ่อนข้อมูลจาก ORYCA Gateway (ส่ง onToggleOryca มาเท่านั้น)
  * hide3D = ระหว่างวาด/สร้าง/แก้/ย้าย ซ่อนปุ่ม 3D ไปเลย
  */
 export default function MapControls({
@@ -40,7 +40,7 @@ export default function MapControls({
   /** Attribute table — ไม่ส่ง = ไม่มีปุ่ม */
   tableOpen?: boolean;
   onToggleTable?: () => void;
-  /** หมุดจาก ORYCA Gateway — ไม่ส่ง = ไม่มีปุ่ม */
+  /** ข้อมูลจาก ORYCA Gateway — ไม่ส่ง = ไม่มีปุ่ม */
   orycaOn?: boolean;
   orycaLoading?: boolean;
   onToggleOryca?: () => void;
@@ -56,7 +56,7 @@ export default function MapControls({
 
   const showCompass = is3D && !paused;
   const size = compact ? "size-12" : "size-11";
-  const orycaLabel = orycaOn ? "ซ่อนหมุดจาก ORYCA" : "แสดงหมุดจาก ORYCA";
+  const orycaLabel = orycaOn ? "ซ่อนข้อมูลจาก ORYCA" : "แสดงข้อมูลจาก ORYCA";
   const toggle3DLabel = is3D ? "กลับเป็นมุมมอง 2D" : "มุมมอง 3D";
 
   return (

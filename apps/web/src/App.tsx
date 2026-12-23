@@ -16,7 +16,7 @@ import {
 import AttributeTable from "./components/AttributeTable";
 import AuthDialog from "./components/AuthDialog";
 import { logoutOryca } from "./lib/oryca";
-import { orycaPointsEnabled } from "./lib/orycaGateway";
+import { orycaGatewayEnabled } from "./lib/orycaGateway";
 import InvitationToasts from "./components/InvitationToasts";
 import NotificationBell from "./components/NotificationBell";
 import FeatureEditor from "./components/FeatureEditor";
@@ -50,9 +50,9 @@ import { LoadingPill } from "./components/LoadingPill";
 import { mergeLoadState, PENDING_VIEW } from "./lib/loadState";
 import { useLayerPrefs } from "./hooks/useLayerPrefs";
 import { useMapEvents } from "./hooks/useMapEvents";
-import { useOrycaPoints } from "./hooks/useOrycaPoints";
+import { useOrycaFeatures } from "./hooks/useOrycaFeatures";
 import { useIsMobile, useMediaQuery } from "./lib/useMediaQuery";
-import { bboxOf, centerOf, message, propsOf, sameGeometry, toStoredProps } from "./lib/featureMeta";
+import { bboxOf, centerOf, message, positionsOf, propsOf, sameGeometry, toStoredProps } from "./lib/featureMeta";
 import { setFeatureData, setItemState, setTerrainEnabled, syncLayerStack } from "./lib/mapLayers";
 import { selfIntersects } from "./lib/measure";
 import {
@@ -991,14 +991,14 @@ export default function App() {
     return { ...pad, left: listW ? listW + 40 : 40, right: detailW ? detailW + 40 : 40 };
   };
 
-  // ---------- หมุดจาก ORYCA Gateway ----------
-  const orycaPins = useOrycaPoints(ctx, userId ?? "guest");
+  // ---------- ข้อมูลจาก ORYCA Gateway ----------
+  const orycaPins = useOrycaFeatures(ctx, userId ?? "guest");
   const toggleOrycaPins = async () => {
     if (orycaPins.visible) return orycaPins.hide();
     setError(null);
     try {
-      const points = await orycaPins.show();
-      notifyInfo(`แสดงหมุดจาก ORYCA ${points.length} จุดแล้ว`);
+      const shown = await orycaPins.show();
+      notifyInfo(`แสดงข้อมูลจาก ORYCA ${shown.length} รายการแล้ว`);
       const map = mapRef.current;
       // เว้นขอบเพิ่มจากปกติ: ปุ่มขวาล่าง, แถบบน/แถบล่างของมือถือ และชื่อใต้หมุด จะได้ไม่บังหมุดริมๆ
       const pad = visiblePadding();
@@ -1009,7 +1009,7 @@ export default function App() {
         bottom: Math.max(pad.bottom ?? 0, isMobile ? 140 : 80),
       };
       const camera = map?.cameraForBounds(
-        bboxOf({ type: "LineString", coordinates: points.map((p) => p.geometry.coordinates) }),
+        bboxOf({ type: "LineString", coordinates: shown.flatMap((f) => positionsOf(f.geometry)) }),
         { padding, maxZoom: 14, bearing: map.getBearing() },
       );
       if (camera) map?.easeTo(camera);
@@ -1274,7 +1274,7 @@ export default function App() {
               orycaOn={orycaPins.visible}
               orycaLoading={orycaPins.loading}
               // เฉพาะคนที่ login ผ่าน ORYCA — login ปกติ / โหมดทดลองไม่มี access_token ของ ORYCA จึงไม่เห็นปุ่ม
-              onToggleOryca={orycaPointsEnabled && viaOryca ? () => void toggleOrycaPins() : undefined}
+              onToggleOryca={orycaGatewayEnabled && viaOryca ? () => void toggleOrycaPins() : undefined}
             />
           );
           const layerHint: Partial<Record<DrawShape, string>> = {};

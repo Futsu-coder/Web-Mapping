@@ -11,8 +11,8 @@ export const CROSSHAIR = "crosshair";
 // ความสูงภูมิประเทศ (ใช้ทั้งยกพื้นแผนที่เป็นภูเขา และวาดเงาภูเขา hillshade)
 export const DEM = "terrain-dem";
 const HILLSHADE = "hillshade";
-// หมุดจาก ORYCA Gateway (ดูอย่างเดียว ไม่อยู่ใน HIT_LAYERS → คลิก/แก้ไม่ได้)
-const ORYCA_POINTS = "oryca-points";
+// ข้อมูลจาก ORYCA Gateway (ดูอย่างเดียว ไม่อยู่ใน HIT_LAYERS → คลิก/แก้ไม่ได้)
+const ORYCA_SOURCE = "oryca-points";
 const ORYCA_COLOR = "#7c3aed";
 
 /** layer ที่คลิก/hover แล้วถือว่าโดน feature */
@@ -121,18 +121,34 @@ export function addFeatureLayers(map: MlMap) {
     },
   });
 
-  // หมุดจาก ORYCA: สีม่วง + ชื่อใต้หมุด (อยู่ใต้ layer ของผู้ใช้)
-  map.addSource(ORYCA_POINTS, { type: "geojson", data: empty });
+  // ข้อมูลจาก ORYCA: สีม่วง พื้นที่/เส้น/หมุด + ชื่อ (อยู่ใต้ layer ของผู้ใช้)
+  map.addSource(ORYCA_SOURCE, { type: "geojson", data: empty });
+  map.addLayer({
+    id: "oryca-fill",
+    type: "fill",
+    source: ORYCA_SOURCE,
+    filter: ["==", ["geometry-type"], "Polygon"],
+    paint: { "fill-color": ORYCA_COLOR, "fill-opacity": 0.2 },
+  });
+  map.addLayer({
+    id: "oryca-line",
+    type: "line",
+    source: ORYCA_SOURCE,
+    filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": ORYCA_COLOR, "line-width": 3 },
+  });
   map.addLayer({
     id: "oryca-point",
     type: "circle",
-    source: ORYCA_POINTS,
+    source: ORYCA_SOURCE,
+    filter: ["==", ["geometry-type"], "Point"],
     paint: { "circle-color": ORYCA_COLOR, "circle-radius": 9, "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
   });
   map.addLayer({
     id: "oryca-label",
     type: "symbol",
-    source: ORYCA_POINTS,
+    source: ORYCA_SOURCE,
     layout: {
       "text-field": ["coalesce", ["get", "name"], ""],
       "text-font": LABEL_FONT,
@@ -204,8 +220,8 @@ const featureSource = (map: MlMap, item: Pick<Item, "type" | "props">) => {
   return own && map.getSource(own) ? own : sourceOf(item.type);
 };
 
-/** หมุดจาก ORYCA Gateway ([] = ซ่อน) */
-export const setOrycaPoints = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, ORYCA_POINTS, features);
+/** ข้อมูลจาก ORYCA Gateway ([] = ซ่อน) */
+export const setOrycaFeatures = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, ORYCA_SOURCE, features);
 
 export const setCrosshairData = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, CROSSHAIR, features);
 
