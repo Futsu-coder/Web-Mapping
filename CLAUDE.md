@@ -29,6 +29,7 @@ apps/server/src/
   routes/features.ts          CRUD /api/features — ตรวจรูปทรงด้วย ST_IsValid → 422
   routes/{auth,groups,notifications}.ts
   routes/demo.ts              GET /api/demo/points: หมุดตัวอย่าง 2 จุด (GeoJSON, ไม่ต้อง login) ใช้เป็น Upstream ทดสอบ ORYCA Gateway
+  routes/gateway.ts           เรียกผ่าน ORYCA Gateway: Gateway ไม่ส่ง Authorization ต่อแต่ส่ง query → POST /api/gateway-token ออก JWT ของเราเอง (5 นาที, scope features:read, env GATEWAY_TOKEN_SECRET) / GET /api/gateway/features?token= (ไม่ใช้ plugin auth, อ่านอย่างเดียว) — ห้ามใส่ access_token ของ Supabase ใน URL (ติด log)
   routes/oryca.ts             POST /api/auth/oryca: ตรวจ id_token ของ ORYCA (jose + JWKS) → หา/สร้างบัญชีจาก sub (oryca_identities) → คืน token_hash ให้เว็บ verifyOtp เป็น Supabase session
   db/schema.ts                groups, profiles, invitations, notifications, features (geom = geometry 4326), layers, related_tables, related_records
   routes/layers.ts            layer + ตารางย่อย (/api/layers, /api/related-tables) — เขียนได้เฉพาะเจ้าของ group
@@ -38,6 +39,7 @@ apps/shared/                  ใช้ร่วม web+server: auth.ts, layers.
 apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
   lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
+  lib/orycaGateway.ts         ปุ่ม "แสดงข้อมูลจาก ORYCA" (MapControls): ขอ token ของเรา (`POST /api/gateway-token`) → เรียก Service ผ่าน Gateway (`ORYCA_GATEWAY_URL`) ด้วย access_token ของ ORYCA + `?token=` → hooks/useOrycaFeatures.ts วาดเป็นชั้น `oryca-*` สีม่วง (จุด/เส้น/พื้นที่, ดูอย่างเดียว ไม่เข้า items) โหลดเฉพาะตอนกด ไม่เปลืองโควตา; ปุ่มเห็นเฉพาะคนที่ login ผ่าน ORYCA (`viaOryca` ใน App)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)
   hooks/useFeatureData.ts     โหลด feature (API / localStorage) + ฟัง Realtime → items ใน App
@@ -57,7 +59,7 @@ apps/web/src/
 ```
 
 ## กฎ/แนวคิดที่ต้องรู้
-- **API features ต้อง login** (Bearer token) ยกเว้น `/api/health`, `/api/auth/signup`, `/api/auth/oryca`, `/api/demo/points`; เห็นเฉพาะ feature ใน group ตัวเอง (group อื่น = 404)
+- **API features ต้อง login** (Bearer token) ยกเว้น `/api/health`, `/api/auth/signup`, `/api/auth/oryca`, `/api/demo/points`, `/api/gateway/features` (ใช้ `?token=` แทน); เห็นเฉพาะ feature ใน group ตัวเอง (group อื่น = 404)
 - แก้/ลบได้เมื่อเป็นเจ้าของ feature หรือเจ้าของ group → ไม่งั้น 403 (ฝั่งเว็บใช้ `canModifyOwner` ใน App.tsx)
   ข้อยกเว้น: **สมาชิกทุกคนใน group ดับเบิลคลิกใส่/แก้ค่าหัวข้อ layer (PATCH เฉพาะ key `f_xxxx`) และค่าในแถวตารางย่อยที่มีอยู่ได้ทุก feature** — เพิ่ม/ลบแถว + จัดการ layer/คอลัมน์ = เจ้าของ group เท่านั้น
 - **PATCH = JSON Merge Patch (RFC 7396)**: ส่งเฉพาะที่เปลี่ยน, `null` ใน properties = ลบ key; เว็บส่งเฉพาะ diff (ดู `save` ใน App.tsx)

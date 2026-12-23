@@ -12,7 +12,7 @@
 | 1 | เตรียมตัว: ศึกษา OIDC / OAuth 2.0 / API Gateway, ลงทะเบียนแอปใน ORYCA Console | ✅ |
 | 2 | Login ผ่าน ORYCA (OIDC + PKCE) บน localhost | 🚧 |
 | 3 | เรียก API Service ผ่าน ORYCA Gateway แล้วแสดงผลบนแผนที่ | ⬜ |
-| 4 | Package ระดับ Application | ⬜ |
+| 4 | Package ระดับ Application | 🚧 |
 | 5 | Deploy ขึ้น Vercel + นำเสนอ | ⬜ |
 | ตลอดโครงการ | Feedback รายวัน/รายสัปดาห์, อัด Jam ตอนเจอ error, จดข้อสังเกต | 🚧 |
 
@@ -42,7 +42,6 @@
 - ✅ ติดตั้ง `oidc-client-ts`
 - ✅ `vite.config.ts` ส่ง `ORYCA_DISCOVERY_URL` / `ORYCA_ISSUER` / `ORYCA_CLIENT_ID` ให้เว็บ (ชื่อใน `.env` ไม่มี `VITE_`) + `strictPort: 5173`
 - ✅ เพิ่มช่อง ORYCA_* ใน `.env.example`
-- ⏭️ แก้ `.env.example` (ใส่ `OTEL_*` / คอมเมนต์ Supabase กลับ) — ข้าม
 
 **ฝั่งเว็บ**
 - ✅ `lib/oryca.ts` สร้าง `UserManager` (code + PKCE, scope `openid profile offline_access`)
@@ -63,7 +62,7 @@
 - ✅ รีเฟรชหน้าแล้ว session ยังอยู่ (2026-12-22)
 - ✅ logout แล้วออกจาก ORYCA ด้วย (`end_session`) (2026-12-22)
 
-## เฟส 3 — เรียก API ผ่าน ORYCA Gateway ⬜
+## เฟส 3 — เรียก API ผ่าน ORYCA Gateway 🚧
 
 ### API ที่จะใส่ / ไม่ใส่ใน Service ของ ORYCA (ข้อเสนอ — รอยืนยันกับพี่เลี้ยง)
 
@@ -77,10 +76,8 @@
 
 | path ใน Gateway | Upstream | เหตุผล |
 |---|---|---|
-| `/health` | `GET /api/health` ของเรา | path คงที่ ไม่ต้องใช้ token ของเรา ตอบเร็ว → ใช้ทดสอบ Gateway ครั้งแรก (token, CORS, การนับยอด) ก่อนต่อของจริง |
-| `/quakes/day` | USGS `…/summary/all_day.geojson` | ตอบเป็น **GeoJSON** วาดบนแผนที่ได้เลย, path คงที่, ไม่ต้องใช้ key, ข้อมูลเปลี่ยนจริง (ดูสดได้) → ตรงกับโจทย์ "เรียก API ผ่าน Gateway แล้วแสดงบนแผนที่" |
-| `/quakes/week-m45` | USGS `…/summary/4.5_week.geojson` | ตัวกรองต่างกัน (ขนาด ≥4.5 ใน 7 วัน) → ใช้สาธิตข้อจำกัดข้อ 2 ว่าต้องแยก path |
-| `/features` (ถ้าทำได้) | `GET /api/features` ของเรา | อ่านอย่างเดียว ได้ FeatureCollection ทั้ง group ใน path เดียว — แต่ API เราตรวจ token ของ Supabase อยู่ ต้องเพิ่มให้รับ access_token ของ ORYCA ด้วย (ตรวจด้วย `jose` แล้วหาบัญชีจาก `oryca_identities`) และต้องรู้ก่อนว่า Gateway ส่ง header `Authorization` ต่อให้ upstream ไหม |
+| `/health` | `<URL ของ Vercel>/api/health` | path คงที่ ไม่ต้องใช้ token ของเรา ตอบเร็ว → ใช้ทดสอบ Gateway ครั้งแรก (token, CORS, การนับยอด, header ถูกส่งต่อไหม) ก่อนต่อของจริง |
+| `/features` | `<URL ของ Vercel>/api/features` | ตัวหลักของเฟสนี้: อ่านอย่างเดียว ได้ **GeoJSON** FeatureCollection ทั้ง group ใน path เดียว วาดบนแผนที่ได้เลย — แต่ API เราตรวจ token ของ Supabase อยู่ ต้องเพิ่มให้รับ access_token ของ ORYCA ด้วย (ตรวจด้วย `jose` แล้วหาบัญชีจาก `oryca_identities`) และต้องรู้ก่อนว่า Gateway ส่ง header `Authorization` ต่อให้ upstream ไหม |
 
 **❌ ไม่ใส่**
 
@@ -95,25 +92,55 @@
 
 ### ขั้นตอน
 
+> Upstream ต้องเป็น URL สาธารณะ (Gateway มองไม่เห็น localhost) → ใช้ path จริงบน Vercel; ตัดแผน USGS ออกแล้ว (2026-12-22)
+
 - ⬜ ยืนยันรายการด้านบนกับพี่เลี้ยง แล้วหาบัญชีผู้ใช้บริการที่ได้สิทธิ์ผ่านแพ็กเกจ (บัญชี admin เรียกจากโค้ดไม่ได้ → 403 `PROVIDER_CONSOLE_ONLY`)
-- ⬜ ลงทะเบียน `/health` ก่อน → ทดสอบ token / CORS / การนับยอด
-- ⬜ ทดลองว่า query ที่ไม่มีในตาราง Parameters และ header `Authorization` ถูกส่งต่อให้ upstream ไหม (ยังไม่รู้ — ผลตัดสินว่า `/features` กับการค้นหาทำได้ไหม)
-- ⬜ ลงทะเบียน `/quakes/day`, `/quakes/week-m45` (และ `/features` ถ้าทำได้)
-- ⬜ เว็บเรียก Gateway ด้วย `Authorization: Bearer <ORYCA access_token>` (ถ้า Gateway ไม่เปิด CORS → ผ่าน proxy ของ Elysia)
-- ⬜ แปลงผลเป็น GeoJSON แล้ววาดเป็น layer บนแผนที่ (แยกจาก layer ของผู้ใช้, เปิด/ปิดได้)
-- ⬜ รับมือ token หมดอายุ (ต่ออายุแล้วยิงซ้ำ) / 401 / 403 / 429
+- ⬜ ลงทะเบียน `/health` (Upstream = URL ของ Vercel) ก่อน → ทดสอบ token / CORS / การนับยอด
+- ✅ ทดสอบ 2026-12-22: เซอร์วิส Upstream = `<URL ของ Vercel>/api/features` ยิงจาก DevTools บน localhost:5173 ด้วย access_token ของบัญชี user → `401 {"detail":"ต้องเข้าสู่ระบบก่อน"}` (ข้อความจาก server เรา)
+  - ✅ **ไม่ติด CORS** → เว็บบน localhost เรียก Gateway ตรงได้ ไม่ต้องมี proxy
+  - ✅ access_token จาก login ผ่านด่าน token + แพ็กเกจของ Gateway แล้วส่งต่อถึง Vercel จริง
+  - ❌ **Gateway ไม่ส่ง header `Authorization` ของผู้ใช้ต่อให้ upstream** (server ไม่เห็น token เลย) → `/features` ระบุตัวผู้ใช้จาก token ที่ส่งต่อไม่ได้
+  - ⬜ ยังไม่รู้: Gateway ส่ง header อื่นที่บอกตัวผู้ใช้ไหม (ต้องมี endpoint สะท้อนชื่อ header) / query ที่ไม่อยู่ในตาราง Parameters ถูกส่งต่อไหม
+  - admin login แอปไม่ได้ (บัญชีผู้ให้บริการใช้ได้แค่ "ดูตัวอย่าง" ใน Console) → ทดสอบด้วยบัญชี user เท่านั้น
+- ✅ เพื่อนทำ (commit `eaec31b`, 2026-12-22): `GET /api/demo/points` (`routes/demo.ts`) = หมุดตัวอย่าง 2 จุด GeoJSON **ไม่ต้อง login** → ใช้เป็น Upstream แล้วเรียกผ่าน Gateway ได้จริง (ยอดใช้งานขึ้นใน Console)
+  - ข้อควรรู้: endpoint นี้เปิดให้ทุกคนที่รู้ URL ของ Vercel (ข้าม Gateway ได้) → ใส่ได้เฉพาะข้อมูลตัวอย่าง; ยังไม่แก้ปัญหาระบุตัวผู้ใช้ของ `/features`
+- ✅ พี่เลี้ยงบอก (2026-12-23): Gateway ส่ง **query** ต่อให้ upstream → แนบ token ของเราใน URL แทน header
+- ✅ server (2026-12-23, `routes/gateway.ts`): ไม่ใช้ access_token ของ Supabase ใน URL ตรงๆ (URL ถูกบันทึกลง log ของ Gateway / Vercel ได้) → ออก token ของเราเอง
+  - `POST /api/gateway-token` (ต้อง login, เรียกตรงไม่ผ่าน Gateway) → JWT HS256 อายุ **5 นาที**, scope `features:read`, เซ็นด้วย env `GATEWAY_TOKEN_SECRET`
+  - `GET /api/gateway/features?token=...` (ให้ Gateway เรียก) → ตรวจลายเซ็น / iss / aud / exp / scope → `loadUser(sub)` → FeatureCollection ของ group — **อ่านอย่างเดียว**
+  - ทดสอบในเครื่องแล้ว: ไม่มี token / token มั่ว / key ผิด / หมดอายุ → 401, scope ผิด → 403, token ถูก → 200 ได้ feature ของ group จริง
+- ✅ เว็บ (`lib/orycaGateway.ts` ต่อจากปุ่มของเพื่อน): กดปุ่ม → ขอ token จาก `/api/gateway-token` → เรียก Gateway (`Authorization: Bearer <ORYCA>` + `?token=`) → วาดเป็นชั้นสีม่วง จุด/เส้น/พื้นที่ (เปิด/ปิดได้, ดูอย่างเดียว)
+  - 401 จาก Gateway → ต่ออายุ ORYCA token แล้วยิงซ้ำครั้งเดียว / 401 จาก server เรา (body มีแค่ `detail`) → ขึ้นข้อความของ server ไม่ยิงซ้ำ / 403 / 404 / 429 → ข้อความไทย
+  - env เปลี่ยนชื่อเป็น `ORYCA_GATEWAY_URL` (ชื่อเดิม `ORYCA_POINTS_URL` ยังใช้ได้)
+- 🚧 ตีความว่า **การสร้าง/แก้/ลบต้องผ่าน Gateway ด้วย** (2026-12-23) → token เขียน: อายุ 60 วินาที, ใช้ครั้งเดียว, ผูก method + path + hash ของ body / token อ่าน: 5 นาที, GET เท่านั้น — ตรวจที่ plugin `auth` จุดเดียว (ไม่ต้องมี API ซ้ำ)
+  - ✅ Gateway รับ path ที่มีตัวแปร (`/features/42`) ได้ / ลงทะเบียน POST·PATCH·DELETE ได้ / โควตาปรับเองได้ (ถามแล้ว)
+  - ⬜ **ยังไม่รู้: body ถูกส่งต่อครบไหม + CORS preflight ของ PATCH/DELETE + `Content-Type: application/json` ผ่านไหม** → ทดสอบด้วย `/api/demo/echo` (ข้างล่าง)
+  - ❌ ทดสอบ 2026-12-23: **CORS ของ Gateway ไม่อนุญาต header ที่ตั้งชื่อเอง** (`X-Test` → "not allowed by Access-Control-Allow-Headers" ทุก method) → ส่ง token ผ่าน header เช่น `X-Supabase-Token` จาก browser ไม่ได้ ต้องใช้ `?token=`
+- ⬜ ทดสอบด้วย endpoint สะท้อน request `ALL /api/demo/echo` และ `/api/demo/echo/*` (`routes/demo.ts`, ชั่วคราว — ทดสอบเสร็จลบทิ้ง)
+  - ตอบ method / path / ชื่อ query / ชื่อ header / ขนาด + sha256 ของ body (ค่าลับซ่อน โชว์ค่าจริงแค่ `x-test`, `?test=`, content-type, user-agent, origin)
+  - deploy → Console: Service Upstream = `<URL ของ Vercel>/api/demo/echo` ลงทะเบียน GET, POST, PATCH `/{id}`, DELETE `/{id}` (+ header ค่าคงที่ `X-Test: hello` ถ้าอยากรู้ว่าช่อง header ทำงานแบบไหน)
+  - ยิงจาก DevTools บน localhost:5173 หลัง Login with ORYCA (โค้ดทดสอบใน `docs/gateway-echo-test.js`) แล้วดู: method/path ตรงไหม, `token` มาถึงไหม, `bytes` และ `sha256` ตรงกับที่ส่งไหม (`hashOK`), มี error CORS ใน Console ไหม, header อะไรที่ Gateway เติมมา
+- ⬜ ตั้ง `GATEWAY_TOKEN_SECRET` ใน `.env` + Vercel แล้ว deploy
+- ⬜ ใน Console: Service ใหม่ Upstream = `<URL ของ Vercel>/api/gateway/features` + เพิ่ม `token` ในตาราง Parameters → ใส่ URL ของ Service ใน `ORYCA_GATEWAY_URL`
+- ⬜ ทดสอบผ่าน Gateway จริง: token ถึง server ครบไหม (ถ้าได้ "ต้องแนบ token" = Gateway ไม่ได้ส่ง `token` ต่อ)
 
-## เฟส 4 — Package ระดับ Application ⬜
+## เฟส 4 — Package ระดับ Application 🚧
 
-- ⬜ ตั้ง Package ที่แอปตอนลงทะเบียนใน Console (ผู้ใช้ทุกคนได้สิทธิ์เท่ากัน, นับยอดรวมที่แอป)
-- ⬜ ทดสอบเมื่อโควตาเต็ม — เว็บต้องแจ้งเตือนผู้ใช้ ไม่ใช่เงียบ
-- ⬜ ดูยอดใช้งานใน Console แล้วจดข้อสังเกต
+> ทำก่อนเฟส 3 (เพื่อนรับเฟส 3) — ส่วนที่ต้องมีการเรียก Gateway รอเฟส 3
+
+ให้สิทธิ์ได้ 2 ทาง (docs: แพ็กเกจ / OIDC Clients / กลุ่ม): (1) สมาชิกของแพ็กเกจ = รายผู้ใช้/กลุ่ม (2) ช่อง **แพ็กเกจ** ใน OIDC Client = ผู้ใช้ที่ล็อกอินผ่านแอปได้สิทธิ์นี้ → เลือกทาง 2 (ตรงโจทย์ ไม่ต้องใช้กลุ่ม)
+
+- ✅ ตั้ง Package ที่ OIDC Client ของแอป (ทาง 2) (2026-12-22)
+- ⬜ ใส่เซอร์วิสเข้าแพ็กเกจ + ตั้งราคา / rate limit ราย path (รอเซอร์วิสจากเฟส 3) — ไม่มีเซอร์วิสในแพ็กเกจ = `403 PACKAGE_ACCESS_DENIED`
+- ⬜ ทดสอบเมื่อโควตาเต็ม — เว็บต้องแจ้งเตือนผู้ใช้ ไม่ใช่เงียบ: `429 TOO_MANY_REQUESTS` (+ `Retry-After`), `402 INSUFFICIENT_CREDITS`, `403 PACKAGE_ACCESS_DENIED` (ตกลงกับเพื่อนว่าใครเขียนส่วนแสดง error ใน client ของ Gateway)
+- ⬜ ดูยอดใช้งาน (แพ็กเกจ ⋮ → การใช้งาน) แล้วจดข้อสังเกต
+- ❓ docs บอกว่าแพ็กเกจที่ Client "ให้" สิทธิ์ตอนล็อกอิน แต่ที่เจอจริง: บัญชีที่ไม่มีสิทธิ์ในแพ็กเกจล็อกอินไม่ได้ (`access_denied`) — docs ไม่ได้เขียนไว้ ถามพี่เลี้ยง / ใส่ feedback
 
 ## เฟส 5 — Deploy + นำเสนอ ⬜
 
 - ⬜ `vercel.json` rewrite `/auth/callback` → `index.html`
 - ⬜ เพิ่ม redirect URI ของ production ใน ORYCA Console
-- ⬜ ตั้ง env ORYCA_* ใน Vercel
+- ⬜ ตั้ง env ORYCA_* + `GATEWAY_TOKEN_SECRET` ใน Vercel
 - ⬜ ทดสอบ login + Gateway บน URL จริง
 - ⬜ เปิด PR `feat/oryca-login` → `main`
 - ⬜ เตรียม presentation: flow ของ OIDC, การต่อ Gateway, demo, ข้อสังเกตเกี่ยวกับ ORYCA
@@ -131,7 +158,8 @@
 
 - ℹ️ ORYCA ตอบ `access_denied` "user has no access to this application" = บัญชีไม่อยู่ใน Package ที่ผูกกับแอป (เคยเกิด 2026-12-22 เพราะมีคนเพิ่ม Package) — หน้า callback แสดงข้อความ "ยังไม่ได้รับสิทธิ์" แล้ว
 
-- ⚠️ **ingest key ของ OTEL อยู่ใน `.env.example` บน `main` (ขึ้น git แล้ว)** → revoke/สร้าง key ใหม่ แล้วเก็บไว้ใน `.env` เท่านั้น
-- ❓ Gateway: query ที่ key ไม่อยู่ในตาราง Parameters ถูกส่งต่อไหม
-- ❓ Gateway เปิด CORS ให้เรียกจาก browser ตรงๆ ไหม
+- ✅ เอาระบบ telemetry (OpenTelemetry) ออกจาก server แล้ว (2026-12-23) — ใช้วิธีติดตั้งอื่นแทน
+- ⚠️ **ingest key ของ OTEL อยู่ใน `.env.example` บน `main` (ขึ้น git แล้ว)** → ลบโค้ดแล้วแต่ key ยังอยู่ในประวัติ git → revoke key นั้น
+- ❓ Gateway: query ที่ key ไม่อยู่ในตาราง Parameters ถูกส่งต่อไหม (ใส่ `token` ในตารางไว้ก่อนกันพลาด)
+- ✅ Gateway เปิด CORS ให้ localhost:5173 เรียกจาก browser ได้ (2026-12-22)
 - ❓ ชื่อเมนูลงทะเบียนแอป OIDC ใน Console (ยังไม่ยืนยัน)

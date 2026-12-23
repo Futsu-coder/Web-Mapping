@@ -149,6 +149,10 @@ export const signup = (username: string, password: string) =>
 export const loginWithOryca = (idToken: string) =>
   request<{ token_hash: string; username: string }>("/api/auth/oryca", json("POST", { id_token: idToken }));
 
+/** token อายุสั้น (อ่าน feature ได้อย่างเดียว) สำหรับแนบ ?token= ไปกับ request ที่ผ่าน ORYCA Gateway */
+export const getGatewayToken = () =>
+  request<{ token: string; expires_in: number }>("/api/gateway-token", { method: "POST" });
+
 export const getMe = () => request<Me>("/api/me");
 
 export const renameGroup = (name: string) => request<Me["group"]>("/api/group", json("PATCH", { name }));

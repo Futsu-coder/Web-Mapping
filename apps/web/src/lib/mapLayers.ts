@@ -11,6 +11,9 @@ export const CROSSHAIR = "crosshair";
 // ความสูงภูมิประเทศ (ใช้ทั้งยกพื้นแผนที่เป็นภูเขา และวาดเงาภูเขา hillshade)
 export const DEM = "terrain-dem";
 const HILLSHADE = "hillshade";
+// ข้อมูลจาก ORYCA Gateway (ดูอย่างเดียว ไม่อยู่ใน HIT_LAYERS → คลิก/แก้ไม่ได้)
+const ORYCA_SOURCE = "oryca-points";
+const ORYCA_COLOR = "#7c3aed";
 
 /** layer ที่คลิก/hover แล้วถือว่าโดน feature */
 export const HIT_LAYERS = ["shape-fill", "shape-line", "point"];
@@ -118,6 +121,45 @@ export function addFeatureLayers(map: MlMap) {
     },
   });
 
+  // ข้อมูลจาก ORYCA: สีม่วง พื้นที่/เส้น/หมุด + ชื่อ (อยู่ใต้ layer ของผู้ใช้)
+  map.addSource(ORYCA_SOURCE, { type: "geojson", data: empty });
+  map.addLayer({
+    id: "oryca-fill",
+    type: "fill",
+    source: ORYCA_SOURCE,
+    filter: ["==", ["geometry-type"], "Polygon"],
+    paint: { "fill-color": ORYCA_COLOR, "fill-opacity": 0.2 },
+  });
+  map.addLayer({
+    id: "oryca-line",
+    type: "line",
+    source: ORYCA_SOURCE,
+    filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": ORYCA_COLOR, "line-width": 3 },
+  });
+  map.addLayer({
+    id: "oryca-point",
+    type: "circle",
+    source: ORYCA_SOURCE,
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: { "circle-color": ORYCA_COLOR, "circle-radius": 9, "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
+  });
+  map.addLayer({
+    id: "oryca-label",
+    type: "symbol",
+    source: ORYCA_SOURCE,
+    layout: {
+      "text-field": ["coalesce", ["get", "name"], ""],
+      "text-font": LABEL_FONT,
+      "text-size": 13,
+      "text-anchor": "top",
+      "text-offset": [0, 1],
+      "text-allow-overlap": true, // ชื่อสถานที่ของแผนที่ฐานบังไม่ได้
+    },
+    paint: { "text-color": ORYCA_COLOR, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+  });
+
   // preview ตอนวาดบนมือถือ: รูปที่วางจุดแล้ว (fill/line) + เส้นประไปยังกากบาท (guide) + จุดยอด (vertex)
   map.addLayer({
     id: "crosshair-fill",
@@ -177,6 +219,9 @@ const featureSource = (map: MlMap, item: Pick<Item, "type" | "props">) => {
   const own = item.props.layerId === undefined ? undefined : lyrSource(item.props.layerId);
   return own && map.getSource(own) ? own : sourceOf(item.type);
 };
+
+/** ข้อมูลจาก ORYCA Gateway ([] = ซ่อน) */
+export const setOrycaFeatures = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, ORYCA_SOURCE, features);
 
 export const setCrosshairData = (map: MlMap, features: GeoJSON.Feature[]) => setData(map, CROSSHAIR, features);
 
