@@ -116,11 +116,17 @@
   - ✅ Gateway รับ path ที่มีตัวแปร (`/features/42`) ได้ / ลงทะเบียน POST·PATCH·DELETE ได้ / โควตาปรับเองได้ (ถามแล้ว)
   - ⬜ **ยังไม่รู้: body ถูกส่งต่อครบไหม + CORS preflight ของ PATCH/DELETE + `Content-Type: application/json` ผ่านไหม** → ทดสอบด้วย `/api/demo/echo` (ข้างล่าง)
   - ❌ ทดสอบ 2026-12-23: **CORS ของ Gateway ไม่อนุญาต header ที่ตั้งชื่อเอง** (`X-Test` → "not allowed by Access-Control-Allow-Headers" ทุก method) → ส่ง token ผ่าน header เช่น `X-Supabase-Token` จาก browser ไม่ได้ ต้องใช้ `?token=`
+- ✅ ทดสอบผ่าน Gateway 2026-12-23 (Service `test2`, path `/feature` + `/feature/{id}`, Upstream = echo):
+  - GET 200 / **POST 200 body ครบ 80/80 bytes + sha256 ตรง** (Gateway ไม่แก้ body) / **DELETE `/feature/42` → upstream ได้ `/api/demo/echo/42`** (แทนค่า `{id}` ใน Upstream URL ให้) / PATCH 405 `METHOD_NOT_ALLOWED` (Console ไม่มี PATCH)
+  - CORS ผ่านทุก method รวม `Content-Type: application/json` — ติดแค่ header ที่ตั้งชื่อเอง
+  - → **การเขียนผ่าน Gateway ทำได้** (POST / PUT / DELETE) แผน token เขียน (ผูก method + path + hash ของ body) ใช้ได้
+  - ⬜ ยังไม่ได้ดู: `token` ใน query มาถึงไหม / Gateway เติม header อะไรให้ upstream
 - ⬜ ทดสอบด้วย endpoint สะท้อน request `ALL /api/demo/echo` และ `/api/demo/echo/*` (`routes/demo.ts`, ชั่วคราว — ทดสอบเสร็จลบทิ้ง)
   - ตอบ method / path / ชื่อ query / ชื่อ header / ขนาด + sha256 ของ body (ค่าลับซ่อน โชว์ค่าจริงแค่ `x-test`, `?test=`, content-type, user-agent, origin)
   - deploy → Console: Service Upstream = `<URL ของ Vercel>/api/demo/echo` ลงทะเบียน GET, POST, PATCH `/{id}`, DELETE `/{id}` (+ header ค่าคงที่ `X-Test: hello` ถ้าอยากรู้ว่าช่อง header ทำงานแบบไหน)
   - ยิงจาก DevTools บน localhost:5173 หลัง Login with ORYCA (โค้ดทดสอบใน `docs/gateway-echo-test.js`) แล้วดู: method/path ตรงไหม, `token` มาถึงไหม, `bytes` และ `sha256` ตรงกับที่ส่งไหม (`hashOK`), มี error CORS ใน Console ไหม, header อะไรที่ Gateway เติมมา
-- ⬜ ตั้ง `GATEWAY_TOKEN_SECRET` ใน `.env` + Vercel แล้ว deploy
+- ⬜ **แผนถัดไป (ทำใน session ใหม่): เว็บเรียก API ทั้ง 17 path ผ่าน Gateway** เมื่อ Login with ORYCA — แผนเต็ม: [`docs/gateway-plan.md`](docs/gateway-plan.md) (token อ่าน 5 นาที / token เขียน 60 วิ ใช้ครั้งเดียว ผูก method+path+body, ตรวจที่ plugin `auth`, PATCH เรียกตรงไปก่อน)
+- ✅ ตั้ง `GATEWAY_TOKEN_SECRET` ใน `.env` + Vercel แล้ว redeploy (2026-12-23)
 - ⬜ ใน Console: Service ใหม่ Upstream = `<URL ของ Vercel>/api/gateway/features` + เพิ่ม `token` ในตาราง Parameters → ใส่ URL ของ Service ใน `ORYCA_GATEWAY_URL`
 - ⬜ ทดสอบผ่าน Gateway จริง: token ถึง server ครบไหม (ถ้าได้ "ต้องแนบ token" = Gateway ไม่ได้ส่ง `token` ต่อ)
 
@@ -162,4 +168,9 @@
 - ⚠️ **ingest key ของ OTEL อยู่ใน `.env.example` บน `main` (ขึ้น git แล้ว)** → ลบโค้ดแล้วแต่ key ยังอยู่ในประวัติ git → revoke key นั้น
 - ❓ Gateway: query ที่ key ไม่อยู่ในตาราง Parameters ถูกส่งต่อไหม (ใส่ `token` ในตารางไว้ก่อนกันพลาด)
 - ✅ Gateway เปิด CORS ให้ localhost:5173 เรียกจาก browser ได้ (2026-12-22)
+- 📝 **feedback รายสัปดาห์ (Gateway ฝั่ง upstream)** เจอ 2026-12-23:
+  - **HTTP Method ในการ์ด path ไม่มี PATCH** (มีแค่ GET / POST / PUT / DELETE) → API ที่แก้แบบส่งเฉพาะส่วนที่เปลี่ยน (JSON Merge Patch, RFC 7396) เปิดผ่าน Gateway ไม่ได้ — ควรเพิ่ม PATCH (และ HEAD / OPTIONS)
+    ทางเลี่ยงที่ยังไม่ทำ (ตัดสินใจรอ): POST + `?_method=PATCH` แล้ว server แปลงเป็น PATCH ที่ทางเข้า (header `X-HTTP-Method-Override` ใช้ไม่ได้เพราะติด CORS)
+  - **CORS ไม่อนุญาต header ที่ตั้งชื่อเอง** (`Access-Control-Allow-Headers`) → client ส่งข้อมูลเสริมผ่าน header ไม่ได้ ควรให้ผู้ให้บริการตั้ง header ที่อนุญาตได้
+  - **Gateway ไม่ส่ง `Authorization` และไม่ส่งตัวตนผู้ใช้ให้ upstream** → upstream รู้ไม่ได้ว่าใครเรียก ต้องทำ token เองใส่ใน URL; Gateway เจ้าอื่น (Kong `X-Consumer-*`, AWS authorizer context, Google IAP signed header) ส่งให้ upstream
 - ❓ ชื่อเมนูลงทะเบียนแอป OIDC ใน Console (ยังไม่ยืนยัน)

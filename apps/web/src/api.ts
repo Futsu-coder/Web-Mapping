@@ -1,5 +1,6 @@
 import { toStoredProps } from "./lib/featureMeta";
 import type { FieldValue, FieldValues, Layer, LayerField, LayerPref, RelatedRecord, RelatedTable } from "./lib/layers";
+import { gatewayFetch, shouldUseGateway } from "./lib/gateway";
 import { accessToken, supabase } from "./lib/supabase";
 
 export type GeomType = "Point" | "LineString" | "Polygon";
@@ -33,16 +34,24 @@ export type Me = {
 };
 export type Invitation = { id: number; groupId: number; groupName: string; inviterName: string; createdAt: string };
 
+/**
+ * เรียก API ของเรา — login ผ่าน ORYCA แล้วเรียกผ่าน ORYCA Gateway (lib/gateway.ts) ยกเว้น PATCH / keepalive / login
+ * ไม่งั้นเรียกตรงด้วย access token ของ Supabase
+ */
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body) headers["Content-Type"] = "application/json";
-  const token = await accessToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { ...init, headers });
+  let res = shouldUseGateway(url, init) ? await gatewayFetch(url, init ?? {}, headers) : null;
+  const viaGateway = res !== null;
+  const token = viaGateway ? null : await accessToken();
+  if (!res) {
+    if (token) headers.Authorization = `Bearer ${token}`;
+    res = await fetch(url, { ...init, headers });
+  }
   if (!res.ok) {
     // token หมดอายุ / บัญชีถูกลบ → ออกจากระบบ (App กลับเป็นโหมดทดลอง)
-    if (res.status === 401 && token) void supabase?.auth.signOut();
+    if (res.status === 401 && (token || viaGateway)) void supabase?.auth.signOut();
     // API ตอบ { detail } (ของเรา) หรือ { summary } (validation ของ Elysia)
     const body = await res.json().catch(() => null);
     throw new Error(body?.detail ?? body?.summary ?? `${res.status} ${res.statusText}`);
@@ -142,14 +151,11 @@ export const layerApi = {
 };
 
 // ---------- บัญชี / group / คำเชิญ ----------
-export const signup = (username: string, password: string) =>
-  request<{ username: string }>("/api/auth/signup", json("POST", { username, password }));
-
 /** ส่ง id_token ของ ORYCA ให้ server ตรวจ → token_hash สำหรับ supabase.auth.verifyOtp (ใช้ครั้งเดียว) */
 export const loginWithOryca = (idToken: string) =>
   request<{ token_hash: string; username: string }>("/api/auth/oryca", json("POST", { id_token: idToken }));
 
-/** token อายุสั้น (อ่าน feature ได้อย่างเดียว) สำหรับแนบ ?token= ไปกับ request ที่ผ่าน ORYCA Gateway */
+/** token อายุสั้น (5 นาที) สำหรับแนบ ?token= ไปกับ request ที่ผ่าน ORYCA Gateway */
 export const getGatewayToken = () =>
   request<{ token: string; expires_in: number }>("/api/gateway-token", { method: "POST" });
 

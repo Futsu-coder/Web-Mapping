@@ -1,6 +1,5 @@
 import { Elysia } from 'elysia'
 import { openapi } from '@elysiajs/openapi'
-import { authRoutes } from './routes/auth'
 import { orycaRoutes } from './routes/oryca'
 import { demoRoutes } from './routes/demo'
 import { gatewayRoutes } from './routes/gateway'
@@ -26,7 +25,6 @@ const docs = docsEnabled
 export const app = new Elysia({ prefix: '/api' })
   .use(docs)
   .get('/health', () => ({ status: 'ok' }))
-  .use(authRoutes)
   .use(orycaRoutes)
   .use(demoRoutes)
   .use(gatewayRoutes)
