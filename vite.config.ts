@@ -15,10 +15,6 @@ export default defineConfig(({ mode }) => {
     VITE_ORYCA_DISCOVERY_URL: (env.ORYCA_DISCOVERY_URL ?? '').trim(),
     VITE_ORYCA_ISSUER: (env.ORYCA_ISSUER ?? '').trim(),
     VITE_ORYCA_CLIENT_ID: (env.ORYCA_CLIENT_ID ?? '').trim(),
-    // ORYCA_POINTS_URL = ชื่อเดิม (ยังใช้ได้)
-    VITE_ORYCA_GATEWAY_URL: (env.ORYCA_GATEWAY_URL || env.ORYCA_POINTS_URL || '').trim(),
-    // URL ของ Service ใน Gateway ถึง BasePath — ตั้งแล้ว request ของคนที่ login ผ่าน ORYCA วิ่งผ่าน Gateway (lib/gateway.ts)
-    VITE_ORYCA_GATEWAY_BASE_URL: (env.ORYCA_GATEWAY_BASE_URL ?? '').trim(),
   }
 
   return {

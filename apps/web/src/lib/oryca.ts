@@ -1,4 +1,4 @@
-import { UserManager, WebStorageStateStore } from "oidc-client-ts";
+import { UserManager } from "oidc-client-ts";
 import { loginWithOryca as exchange } from "../api";
 import { markActive } from "./idleLogout";
 import { supabase } from "./supabase";
@@ -14,8 +14,7 @@ export const CALLBACK_PATH = "/auth/callback";
 
 /**
  * ตัวจัดการ token ของ ORYCA — null = ยังไม่ได้ตั้งค่า (ปุ่ม Login with ORYCA ไม่แสดง)
- * token เก็บใน localStorage (ไม่ใช่ sessionStorage ค่าเริ่มต้น) ไว้เรียก ORYCA Gateway — แถบใหม่ใช้ได้ด้วย ไม่ต้อง login ใหม่ทุกแถบ
- * (Supabase session ก็อยู่ใน localStorage อยู่แล้ว ความเสี่ยงเท่าเดิม)
+ * token เก็บใน sessionStorage (ค่าเริ่มต้น) ไว้เรียก ORYCA Gateway ในเฟส 3
  * access_token อายุ 15 นาที → automaticSilentRenew ใช้ refresh_token (scope offline_access) ต่ออายุให้เอง
  */
 export const oryca =
@@ -28,7 +27,6 @@ export const oryca =
         response_type: "code",
         scope: "openid profile offline_access",
         automaticSilentRenew: true,
-        userStore: new WebStorageStateStore({ store: window.localStorage }),
       })
     : null;
 
@@ -72,8 +70,8 @@ const postLogoutUri = () => `${window.location.origin}/`;
 
 /**
  * logout ออกจาก ORYCA ด้วย (end_session) — ไม่งั้น ORYCA ยังจำ session กด Login with ORYCA แล้วเข้าได้ทันทีโดยไม่ถามรหัส
- * ใช้กับบัญชีที่สร้างจาก ORYCA (`viaOryca`) เท่านั้น: ดูจาก user_metadata ของ Supabase ไม่ใช่ token ในเครื่อง
- * (token อาจไม่อยู่ในเครื่องนี้ เช่น ถูกล้างไปแล้ว)
+ * ใช้กับบัญชีที่สร้างจาก ORYCA (`viaOryca`) เท่านั้น: ดูจาก user_metadata ของ Supabase ไม่ใช่ token ใน sessionStorage
+ * เพราะ sessionStorage แยกต่อแถบ — login แถบหนึ่งแล้วไป logout อีกแถบจะไม่เจอ token
  * เรียกหลัง signOut ของ Supabase แล้ว (หน้าเว็บกำลังจะย้ายไป ORYCA); ไปไม่ได้ → ลบ token ในเครื่องอย่างเดียว
  */
 export async function logoutOryca(viaOryca: boolean) {

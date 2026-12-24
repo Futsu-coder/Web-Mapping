@@ -1,14 +1,14 @@
 import { Elysia } from 'elysia'
 import { openapi } from '@elysiajs/openapi'
+import { authRoutes } from './routes/auth'
 import { orycaRoutes } from './routes/oryca'
-import { demoRoutes } from './routes/demo'
-import { gatewayRoutes } from './routes/gateway'
 import { featuresRoutes } from './routes/features'
 import { groupRoutes } from './routes/groups'
 import { layerPrefRoutes } from './routes/layerPrefs'
 import { layerRoutes } from './routes/layers'
 import { notificationRoutes } from './routes/notifications'
 import { recordRoutes } from './routes/records'
+import { telemetry } from './telemetry'
 
 // หน้า docs (/api/openapi) เปิดเฉพาะตอน dev — บน Vercel (NODE_ENV=production) ปิดไว้
 // ถ้าต้องการเปิดชั่วคราว (เช่น ตอนนำเสนอ) ตั้ง ENABLE_DOCS=true
@@ -23,11 +23,11 @@ const docs = docsEnabled
   : new Elysia()
 
 export const app = new Elysia({ prefix: '/api' })
+  .use(telemetry)
   .use(docs)
   .get('/health', () => ({ status: 'ok' }))
+  .use(authRoutes)
   .use(orycaRoutes)
-  .use(demoRoutes)
-  .use(gatewayRoutes)
   .use(featuresRoutes)
   .use(layerRoutes)
   .use(layerPrefRoutes)
