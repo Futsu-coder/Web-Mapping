@@ -24,7 +24,8 @@ api/index.ts                  Vercel Function entry (ไม่มี logic)
 apps/server/src/
   index.ts                    สร้าง app prefix /api, openapi docs (dev หรือ ENABLE_DOCS=true), /health
   server.ts                   app.listen(3000) สำหรับ dev
-  auth.ts                     ตรวจ Bearer token ของ Supabase → CurrentUser { id, groupId, isGroupOwner }
+  auth.ts                     ตรวจ Bearer token (ORYCA access_token หรือ Supabase ดูจาก iss) → CurrentUser { id, groupId, isGroupOwner }
+  orycaToken.ts               Discovery/JWKS ของ ORYCA + verifyOrycaAccessToken (sub → oryca_identities) ใช้ร่วม auth.ts / routes/oryca.ts
   validation.ts               TypeBox schema: FeatureIn (GeoJSON Feature), FeaturePatch (Merge Patch), GeomType, Layer/Table/Record
   routes/features.ts          CRUD /api/features — ตรวจรูปทรงด้วย ST_IsValid → 422
   routes/{auth,groups,notifications}.ts
@@ -36,6 +37,7 @@ apps/server/sql/              schema.sql (เปิด PostGIS), realtime.sql (R
 apps/shared/                  ใช้ร่วม web+server: auth.ts, layers.ts (type หัวข้อ + checkValues / checkFields)
 apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
+  lib/orycaClient.ts          UserManager ของ ORYCA (token ใน localStorage) + orycaAccessToken — แยกไฟล์กัน import วนกับ api.ts
   lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)
@@ -56,6 +58,7 @@ apps/web/src/
 ```
 
 ## กฎ/แนวคิดที่ต้องรู้
+- **ORYCA Gateway = token relay ตามมาตรฐาน**: บัญชี ORYCA + ตั้ง `ORYCA_GATEWAY_BASE_URL` → `request()` ใน api.ts ยิง `<Gateway>/<path ตัด /api>` พร้อม ORYCA access_token, Gateway ส่ง Authorization ต่อ (ต้องเปิด "ยืนยันตัวตนด้วย Token" ใน Console), server ตรวจด้วย JWKS; PATCH (Gateway ไม่มี) และ `/api/auth/*` เรียกตรง; บัญชีรหัสผ่าน = เรียกตรงด้วย Supabase token; `ORYCA_ACCESS_TOKEN_AUDIENCE` ตั้งแล้วตรวจ aud
 - **API features ต้อง login** (Bearer token) ยกเว้น `/api/health`, `/api/auth/signup`; เห็นเฉพาะ feature ใน group ตัวเอง (group อื่น = 404)
 - แก้/ลบได้เมื่อเป็นเจ้าของ feature หรือเจ้าของ group → ไม่งั้น 403 (ฝั่งเว็บใช้ `canModifyOwner` ใน App.tsx)
   ข้อยกเว้น: **สมาชิกทุกคนใน group ดับเบิลคลิกใส่/แก้ค่าหัวข้อ layer (PATCH เฉพาะ key `f_xxxx`) และค่าในแถวตารางย่อยที่มีอยู่ได้ทุก feature** — เพิ่ม/ลบแถว + จัดการ layer/คอลัมน์ = เจ้าของ group เท่านั้น

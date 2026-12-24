@@ -3,6 +3,8 @@ import { Elysia, status } from 'elysia'
 import { eq } from 'drizzle-orm'
 import { db } from './db'
 import { groups, profiles } from './db/schema'
+import { decodeJwt, errors as joseErrors } from 'jose'
+import { isOrycaIssuer, verifyOrycaAccessToken } from './orycaToken'
 import { traced } from './telemetry'
 import { SpanKind } from '@opentelemetry/api'
 
@@ -55,20 +57,46 @@ export async function loadUser(id: string): Promise<CurrentUser | null> {
 
 const unauthorized = (detail = 'ต้องเข้าสู่ระบบก่อน') => status(401, { detail })
 
-/**
- * ตรวจ `Authorization: Bearer <access token ของ Supabase>` แล้วใส่ `user` ให้ทุก route ที่ใช้ plugin นี้
- * ไม่มี token / token หมดอายุ / ยังไม่มี profile → 401
- */
-export const auth = new Elysia({ name: 'auth' }).derive({ as: 'scoped' }, async ({ headers }) => {
-  const token = headers.authorization?.match(/^Bearer (.+)$/)?.[1]
-  if (!token) throw unauthorized()
+/** id บัญชีจาก access token ของ Supabase (login ด้วยชื่อผู้ใช้ + รหัสผ่าน หรือเรียก API ตรง) */
+async function supabaseUserId(token: string) {
   if (!supabaseAdmin) throw status(503, { detail: 'ยังไม่ได้ตั้งค่า Supabase บน server' })
-
   // getClaims ตรวจลายเซ็น JWT (แบบ asymmetric ตรวจในเครื่องด้วย JWKS, แบบเก่าถาม Supabase)
   // span ของเราเอง (ไม่มี semconv สำหรับขั้นนี้) แยกเวลาตรวจ token ออกจากเวลา query DB
   const { data, error } = await traced('auth.getClaims', {}, () => supabaseAdmin.auth.getClaims(token))
   const userId = data?.claims.sub
   if (error || !userId) throw unauthorized('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่')
+  return userId
+}
+
+/** id บัญชีจาก access token ของ ORYCA — มาทาง ORYCA Gateway (ส่ง Authorization ต่อให้) หรือเรียกตรงตอน PATCH */
+async function orycaUserId(token: string) {
+  try {
+    const userId = await traced('auth.verifyOryca', {}, () => verifyOrycaAccessToken(token))
+    if (!userId) throw unauthorized('บัญชี ORYCA นี้ยังไม่ได้เข้าสู่ระบบในแอป กรุณา Login with ORYCA ก่อน')
+    return userId
+  } catch (e) {
+    if (e instanceof joseErrors.JOSEError) throw unauthorized('token ของ ORYCA ไม่ถูกต้องหรือหมดอายุ')
+    throw e // Discovery / JWKS โหลดไม่ได้ → 500
+  }
+}
+
+/**
+ * ตรวจ `Authorization: Bearer <token>` แล้วใส่ `user` ให้ทุก route ที่ใช้ plugin นี้ — รับ token 2 แบบ ดูจาก iss:
+ * - access_token ของ ORYCA (request ที่ผ่าน ORYCA Gateway) → ตรวจด้วย JWKS ของ ORYCA → หาบัญชีจาก sub (oryca_identities)
+ * - access token ของ Supabase (บัญชีชื่อผู้ใช้ + รหัสผ่าน)
+ * ไม่มี token / token ผิดหรือหมดอายุ / ยังไม่มี profile → 401
+ */
+export const auth = new Elysia({ name: 'auth' }).derive({ as: 'scoped' }, async ({ headers }) => {
+  const token = headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+  if (!token) throw unauthorized()
+
+  let iss: string | undefined
+  try {
+    iss = decodeJwt(token).iss // แค่อ่าน ยังไม่ได้ตรวจลายเซ็น — ใช้เลือกว่าจะตรวจแบบไหน
+  } catch {
+    throw unauthorized('token ไม่ถูกต้อง')
+  }
+  const userId = (await isOrycaIssuer(iss)) ? await orycaUserId(token) : await supabaseUserId(token)
 
   const user = await loadUser(userId)
   if (!user) throw unauthorized('ไม่พบบัญชีผู้ใช้')

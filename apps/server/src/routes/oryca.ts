@@ -1,37 +1,14 @@
 import { Elysia, t } from 'elysia'
-import { and, eq } from 'drizzle-orm'
-import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose'
+import { errors as joseErrors, jwtVerify, type JWTPayload } from 'jose'
 import { db } from '../db'
 import { groups, orycaIdentities, profiles } from '../db/schema'
 import { isUniqueViolation, supabaseAdmin } from '../auth'
+import { clientId, discoveryUrl, findIdentity, getVerifier } from '../orycaToken'
 import { emailOf, isValidUsername } from '../../../shared/auth'
 
 // Login ผ่าน ORYCA (ทาง A): เว็บได้ id_token จาก ORYCA (Public client + PKCE) แล้วส่งมาที่นี่ครั้งเดียว
 // → ตรวจลายเซ็นด้วย JWKS ของ ORYCA → หา/สร้างบัญชีของเราจาก sub → ออก token_hash ให้เว็บแลกเป็น Supabase session
 // หลังจากนั้นระบบเดิม (API / RLS / Realtime) ใช้ Supabase session เหมือน login ปกติ ไม่ต้องแก้อะไร
-// ค่าเหล่านี้ไม่ใช่ความลับ (ชื่อเดียวกับที่ vite.config.ts ส่งให้หน้าเว็บ)
-const discoveryUrl = process.env.ORYCA_DISCOVERY_URL?.trim()
-const clientId = process.env.ORYCA_CLIENT_ID?.trim()
-const issuerEnv = process.env.ORYCA_ISSUER?.trim()
-
-type Verifier = { issuer: string; jwks: ReturnType<typeof createRemoteJWKSet> }
-let verifier: Promise<Verifier> | null = null
-
-/** อ่าน Discovery ครั้งแรกแล้วจำไว้ (โหลดพัง → ล้าง ให้ request ถัดไปลองใหม่) — createRemoteJWKSet cache กุญแจเอง */
-function getVerifier(): Promise<Verifier> {
-  verifier ??= (async () => {
-    const res = await fetch(discoveryUrl!)
-    if (!res.ok) throw new Error(`โหลด Discovery ของ ORYCA ไม่ได้ (${res.status})`)
-    const meta = (await res.json()) as { issuer?: string; jwks_uri?: string }
-    if (!meta.jwks_uri || !meta.issuer) throw new Error('Discovery ของ ORYCA ไม่มี issuer / jwks_uri')
-    return { issuer: issuerEnv || meta.issuer, jwks: createRemoteJWKSet(new URL(meta.jwks_uri)) }
-  })().catch((e) => {
-    verifier = null
-    throw e
-  })
-  return verifier
-}
-
 type OrycaClaims = JWTPayload & { preferred_username?: string; email?: string; name?: string }
 
 /**
@@ -48,15 +25,6 @@ function usernameCandidate(claims: OrycaClaims, attempt: number) {
   if (!isValidUsername(base)) base = 'oryca_user'
   if (attempt === 0) return base
   return `${base}_${Math.floor(1000 + Math.random() * 9000)}`
-}
-
-const findIdentity = async (issuer: string, sub: string) => {
-  const [row] = await db
-    .select({ userId: orycaIdentities.userId, username: profiles.username })
-    .from(orycaIdentities)
-    .innerJoin(profiles, eq(profiles.id, orycaIdentities.userId))
-    .where(and(eq(orycaIdentities.issuer, issuer), eq(orycaIdentities.sub, sub)))
-  return row ?? null
 }
 
 /** login ครั้งแรก: สร้างบัญชี Supabase (ไม่มีรหัสผ่าน — เข้าได้ทาง ORYCA เท่านั้น) + group + profile + จับคู่ sub */

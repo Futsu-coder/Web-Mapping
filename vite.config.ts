@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
     VITE_ORYCA_DISCOVERY_URL: (env.ORYCA_DISCOVERY_URL ?? '').trim(),
     VITE_ORYCA_ISSUER: (env.ORYCA_ISSUER ?? '').trim(),
     VITE_ORYCA_CLIENT_ID: (env.ORYCA_CLIENT_ID ?? '').trim(),
+    // URL ฐานของ Service ใน ORYCA Gateway (ว่าง = เรียก API ตรงเหมือนเดิม)
+    VITE_ORYCA_GATEWAY_BASE_URL: (env.ORYCA_GATEWAY_BASE_URL ?? '').trim(),
   }
 
   return {

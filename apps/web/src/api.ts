@@ -1,5 +1,6 @@
 import { toStoredProps } from "./lib/featureMeta";
 import type { FieldValue, FieldValues, Layer, LayerField, LayerPref, RelatedRecord, RelatedTable } from "./lib/layers";
+import { orycaAccessToken } from "./lib/orycaClient";
 import { accessToken, supabase } from "./lib/supabase";
 
 export type GeomType = "Point" | "LineString" | "Polygon";
@@ -33,19 +34,53 @@ export type Me = {
 };
 export type Invitation = { id: number; groupId: number; groupName: string; inviterName: string; createdAt: string };
 
+// ---------- เรียก API ผ่าน ORYCA Gateway ----------
+// บัญชีที่ login ผ่าน ORYCA: เว็บส่ง access_token ของ ORYCA ไปที่ Gateway → Gateway ตรวจสิทธิ์ + นับโควตา
+// แล้วส่งต่อ (พร้อม Authorization เดิม) ให้ API ของเรา ซึ่งตรวจ token เองอีกชั้น (apps/server/src/auth.ts)
+// path ใน Gateway = path ของ API ตัด /api ออก เช่น /api/features/3 → <Gateway>/features/3
+const GATEWAY = (import.meta.env.VITE_ORYCA_GATEWAY_BASE_URL as string | undefined)?.replace(/\/+$/, "") || null;
+// method ที่ Gateway รองรับ — PATCH ไม่มี (405) จึงเรียก API ตรงด้วย token ของ ORYCA ตัวเดิม
+const GATEWAY_METHODS = new Set(["GET", "POST", "PUT", "DELETE"]);
+
+type Target = { url: string; token: () => Promise<string | null>; orycaSub?: string };
+
+/** เลือกว่า request นี้ไปทางไหน และใช้ token อะไร */
+async function target(url: string, method: string): Promise<Target> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const orycaSub = session?.user.user_metadata?.oryca_sub as string | undefined;
+  // ขั้นตอน login เอง (/api/auth/*) ยังไม่มี token → เรียกตรงเสมอ
+  if (!GATEWAY || !orycaSub || url.startsWith("/api/auth/")) return { url, token: accessToken };
+  return {
+    url: GATEWAY_METHODS.has(method) ? GATEWAY + url.slice("/api".length) : url,
+    token: () => orycaAccessToken(orycaSub),
+    orycaSub,
+  };
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body) headers["Content-Type"] = "application/json";
-  const token = await accessToken();
+  const to = await target(url, (init?.method ?? "GET").toUpperCase());
+  let token = await to.token();
+  if (to.orycaSub && !token) {
+    // token ของ ORYCA หมดและต่ออายุไม่ได้ → ต้อง login ใหม่ (ไม่แอบเรียกตรงแทน Gateway)
+    void supabase?.auth.signOut();
+    throw new Error("เซสชัน ORYCA หมดอายุ กรุณาเข้าสู่ระบบใหม่");
+  }
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { ...init, headers });
+  let res = await fetch(to.url, { ...init, headers });
+  // access_token ของ ORYCA อาจหมดอายุระหว่างทาง → ต่ออายุแล้วลองใหม่ 1 ครั้ง
+  if (res.status === 401 && to.orycaSub) {
+    token = await orycaAccessToken(to.orycaSub, true);
+    if (token) res = await fetch(to.url, { ...init, headers: { ...headers, Authorization: `Bearer ${token}` } });
+  }
   if (!res.ok) {
     // token หมดอายุ / บัญชีถูกลบ → ออกจากระบบ (App กลับเป็นโหมดทดลอง)
     if (res.status === 401 && token) void supabase?.auth.signOut();
-    // API ตอบ { detail } (ของเรา) หรือ { summary } (validation ของ Elysia)
+    // API ตอบ { detail } (ของเรา) หรือ { summary } (validation ของ Elysia); Gateway อาจตอบ { message }
     const body = await res.json().catch(() => null);
-    throw new Error(body?.detail ?? body?.summary ?? `${res.status} ${res.statusText}`);
+    throw new Error(body?.detail ?? body?.summary ?? body?.message ?? `${res.status} ${res.statusText}`);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
