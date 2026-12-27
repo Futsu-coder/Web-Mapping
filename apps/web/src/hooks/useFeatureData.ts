@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getFeature, isOwnEcho, listFeatures, type ApiFeature } from "../api";
+import { getFeature, isOwnEcho, listFeatures, markDeleted, type ApiFeature } from "../api";
 import { propsOf, sameGeometry } from "../lib/featureMeta";
 import { loadGuest } from "../lib/guestStore";
 import { PENDING_VIEW, type LoadState } from "../lib/loadState";
@@ -89,7 +89,10 @@ export function useFeatureData(viewKey: string, guest: boolean, setItems: SetIte
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     const unsubscribe = subscribeFeatures(async ({ type, id }) => {
-      if (type === "DELETE") return setItems((items) => items.filter((i) => i.id !== id));
+      if (type === "DELETE") {
+        markDeleted(id); // กันการโหลดรายการ (ผ่าน Gateway) ที่ได้ข้อมูลเก่าเอากลับมา
+        return setItems((items) => items.filter((i) => i.id !== id));
+      }
       if (isOwnEcho(id)) return; // เราเพิ่งบันทึกเอง — App อัปเดต items จากผลลัพธ์ไปแล้ว
       try {
         const f = await getFeature(id);

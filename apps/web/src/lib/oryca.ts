@@ -1,34 +1,11 @@
-import { UserManager } from "oidc-client-ts";
 import { loginWithOryca as exchange } from "../api";
 import { markActive } from "./idleLogout";
+import { CALLBACK_PATH, oryca } from "./orycaClient";
 import { supabase } from "./supabase";
 
 // Login ผ่าน ORYCA: Public client + Authorization Code + PKCE (oidc-client-ts ทำ PKCE / state / nonce ให้)
-// ค่ามาจาก .env (ORYCA_*) ผ่าน vite.config.ts — ไม่มีความลับ (Public client ไม่มี secret)
-const discoveryUrl = import.meta.env.VITE_ORYCA_DISCOVERY_URL as string | undefined;
-const issuer = import.meta.env.VITE_ORYCA_ISSUER as string | undefined;
-const clientId = import.meta.env.VITE_ORYCA_CLIENT_ID as string | undefined;
-
-/** path ที่ลงทะเบียนเป็น redirect URI ใน ORYCA Console (main.tsx เช็ก path นี้) */
-export const CALLBACK_PATH = "/auth/callback";
-
-/**
- * ตัวจัดการ token ของ ORYCA — null = ยังไม่ได้ตั้งค่า (ปุ่ม Login with ORYCA ไม่แสดง)
- * token เก็บใน sessionStorage (ค่าเริ่มต้น) ไว้เรียก ORYCA Gateway ในเฟส 3
- * access_token อายุ 15 นาที → automaticSilentRenew ใช้ refresh_token (scope offline_access) ต่ออายุให้เอง
- */
-export const oryca =
-  discoveryUrl && clientId
-    ? new UserManager({
-        authority: issuer || new URL(discoveryUrl).origin,
-        metadataUrl: discoveryUrl,
-        client_id: clientId,
-        redirect_uri: `${window.location.origin}${CALLBACK_PATH}`,
-        response_type: "code",
-        scope: "openid profile offline_access",
-        automaticSilentRenew: true,
-      })
-    : null;
+// ตัวจัดการ token (oryca) อยู่ใน orycaClient.ts
+export { CALLBACK_PATH, oryca };
 
 type ReturnState = { returnTo?: string };
 

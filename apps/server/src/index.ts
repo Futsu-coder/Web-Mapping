@@ -23,6 +23,11 @@ const docs = docsEnabled
   : new Elysia()
 
 export const app = new Elysia({ prefix: '/api' })
+  // ข้อมูลของ API เปลี่ยนตลอดและเป็นของแต่ละ group → ห้าม cache ทุกชั้น
+  // (ORYCA Gateway เคยตอบ GET /features เป็นรายการเก่าหลังลบไปแล้ว — สงสัยว่า cache)
+  .onRequest(({ set }) => {
+    set.headers['cache-control'] = 'no-store'
+  })
   .use(telemetry)
   .use(docs)
   .get('/health', () => ({ status: 'ok' }))

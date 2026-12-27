@@ -24,7 +24,8 @@ api/index.ts                  Vercel Function entry (ไม่มี logic)
 apps/server/src/
   index.ts                    สร้าง app prefix /api, openapi docs (dev หรือ ENABLE_DOCS=true), /health
   server.ts                   app.listen(3000) สำหรับ dev
-  auth.ts                     ตรวจ Bearer token ของ Supabase → CurrentUser { id, groupId, isGroupOwner }
+  auth.ts                     ตรวจ Bearer token → CurrentUser { id, groupId, isGroupOwner } — รับ 2 แบบเลือกจาก iss: Supabase (เรียกตรง) / access_token ของ ORYCA (มาทาง Gateway → sub → oryca_identities)
+  orycaToken.ts               ตัวตรวจ token ของ ORYCA ใช้ร่วม (Discovery + JWKS, findIdentity) — aud ของ access_token ตรวจเมื่อตั้ง ORYCA_ACCESS_TOKEN_AUDIENCE
   validation.ts               TypeBox schema: FeatureIn (GeoJSON Feature), FeaturePatch (Merge Patch), GeomType, Layer/Table/Record
   routes/features.ts          CRUD /api/features — ตรวจรูปทรงด้วย ST_IsValid → 422
   routes/{auth,groups,notifications}.ts
@@ -38,6 +39,8 @@ apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
   lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
+                              request(): path ใน GATEWAY_PATHS (ตอนนี้ /api/features) + มี ORYCA token + ตั้ง ORYCA_GATEWAY_BASE_URL → ไป Gateway (แทน /api ด้วย base, 401 → ต่ออายุแล้วยิงซ้ำ); PATCH / ไม่มี ORYCA token → /api ตรง
+  lib/orycaClient.ts          UserManager ของ ORYCA (sessionStorage) + orycaAccessToken / renewOrycaToken — แยกจาก lib/oryca.ts กัน import วนกับ api.ts
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)
   hooks/useFeatureData.ts     โหลด feature (API / localStorage) + ฟัง Realtime → items ใน App
   hooks/useLayerData.ts       login: โหลด layer / ตารางย่อย / แถว จาก API + ฟัง Realtime + poll ทุก 5 วิ (ไม่ต้องเปิด Realtime ใน DB) / โหมดทดลองอ่าน guestStore ใน App และซิงก์ระหว่างแถบด้วย event `storage`
