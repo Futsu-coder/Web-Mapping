@@ -1,3 +1,4 @@
+import { matchesGateway } from "./gatewayRules";
 import { toStoredProps } from "./lib/featureMeta";
 import type { FieldValue, FieldValues, Layer, LayerField, LayerPref, RelatedRecord, RelatedTable } from "./lib/layers";
 import { orycaAccessToken, renewOrycaToken } from "./lib/orycaClient";
@@ -37,15 +38,13 @@ export type Invitation = { id: number; groupId: number; groupName: string; invit
 // ---------- ORYCA Gateway ----------
 // base URL ของ service ใน Gateway (เช่น https://<oryca>/gateway/api/resources/web-mapping/v1) — ไม่ตั้ง = เรียก /api ตรงทั้งหมด
 const GATEWAY_BASE = (import.meta.env.VITE_ORYCA_GATEWAY_BASE_URL as string | undefined)?.replace(/\/+$/, "");
-// path ที่ลงทะเบียนใน Gateway แล้ว (ชื่อตรงกับ API เป๊ะ) — รอบแรกเฉพาะ features
-const GATEWAY_PATHS = [/^\/api\/features(\/|\?|$)/];
-// Gateway ไม่รองรับ PATCH (405) → เรียกตรง (ยังไม่ตัดสินใจวิธีแก้)
-const DIRECT_METHODS = new Set(["PATCH"]);
-
-/** URL ของ Gateway สำหรับ request นี้ (แทน /api ด้วย base) — ไม่ผ่าน Gateway → null */
-function gatewayUrl(url: string, method: string): string | null {
-  if (!GATEWAY_BASE || DIRECT_METHODS.has(method)) return null;
-  if (!GATEWAY_PATHS.some((p) => p.test(url))) return null;
+/**
+ * URL ของ Gateway สำหรับ request นี้ (แทน /api ด้วย base) — ไม่ผ่าน Gateway → null
+ * path + method ที่เข้า Gateway อยู่ใน gatewayRules.ts
+ * keepalive (ส่งตอนปิดแท็บ) เรียกตรงเสมอ: ต่ออายุ token ไม่ทัน + keepalive ข้าม origin อาจไม่ผ่าน CORS preflight
+ */
+function gatewayUrl(url: string, method: string, keepalive = false): string | null {
+  if (!GATEWAY_BASE || keepalive || !matchesGateway(url, method)) return null;
   return GATEWAY_BASE + url.slice("/api".length);
 }
 
@@ -60,7 +59,7 @@ function gatewayError(status: number): string {
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
-  const viaGateway = gatewayUrl(url, method);
+  const viaGateway = gatewayUrl(url, method, init?.keepalive);
   if (viaGateway) {
     const oryca = await orycaAccessToken();
     if (oryca.state === "ok") return requestGateway<T>(viaGateway, init, oryca.token);
