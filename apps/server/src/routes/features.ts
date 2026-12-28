@@ -63,14 +63,6 @@ const selectInGroup = (user: CurrentUser, where?: SQL) =>
     .leftJoin(profiles, eq(profiles.id, features.ownerId))
     .where(and(eq(features.groupId, user.groupId), where))
 
-/** FeatureCollection ของทั้ง group เรียงตามเวลาสร้าง (ใช้ร่วมกับ routes/gateway.ts) */
-export async function listFeatureCollection(user: CurrentUser, geomType?: string) {
-  const rows = await selectInGroup(user, geomType ? eq(features.geomType, geomType) : undefined).orderBy(
-    asc(features.createdAt)
-  )
-  return { type: 'FeatureCollection' as const, features: rows.map(toGeoJSON) }
-}
-
 const geomFromGeoJSON = (geojson: string) => sql`ST_SetSRID(ST_GeomFromGeoJSON(${geojson}), 4326)`
 
 /** ตรวจรูปทรงด้วย PostGIS แล้วคืน geom พร้อมเก็บลง DB */
@@ -154,7 +146,12 @@ export const featuresRoutes = new Elysia({ prefix: '/features', tags: ['features
 
   .get(
     '/',
-    ({ user, query }) => listFeatureCollection(user, query.type),
+    async ({ user, query }) => {
+      const rows = await selectInGroup(user, query.type ? eq(features.geomType, query.type) : undefined).orderBy(
+        asc(features.createdAt)
+      )
+      return { type: 'FeatureCollection', features: rows.map(toGeoJSON) }
+    },
     { query: t.Object({ type: t.Optional(GeomType) }) }
   )
 
