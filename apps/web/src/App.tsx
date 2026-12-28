@@ -1152,8 +1152,9 @@ export default function App() {
     <AccountMenu
       className={className}
       me={activeMe}
-      loading={loadingFirst}
-      failed={loadState === "error"}
+      // profile ขึ้นทันทีที่ /api/me มา ไม่รอ 4 request ของแผนที่ (/features ผ่าน Gateway พัง ผู้ใช้ก็ยังรู้ว่า login สำเร็จ + ออกจากระบบได้)
+      loading={accountPending || accountFailed}
+      failed={accountFailed}
       hiddenOwners={hiddenOwners}
       onToggleOwner={toggleOwner}
       onLogin={openLogin}
