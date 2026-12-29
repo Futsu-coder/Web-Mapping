@@ -68,7 +68,8 @@ export function useFeatureData(viewKey: string, guest: boolean, setItems: SetIte
     let loaded = false; // โหลดครั้งแรกสำเร็จแล้ว → ครั้งต่อไปเป็น reload เบื้องหลัง
     const reload = () => {
       if (loaded) setRes((r) => (r.key === viewKey && r.state === "ready" ? { key: viewKey, state: "refreshing" } : r));
-      void listFeatures()
+      // โหลดครั้งแรก (รวมกดลองใหม่) ผ่าน Gateway = นับ 1 ครั้งต่อการเปิดแอป / โหลดซ้ำเบื้องหลังเรียกตรง ไม่กินโควตา
+      void listFeatures(loaded)
         .then((f) => {
           if (!alive) return;
           loaded = true;

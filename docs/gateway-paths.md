@@ -12,8 +12,9 @@ Path ในตาราง = path ที่ลงทะเบียนใน Con
 
 | Method | Path | Gateway | เหตุผล |
 |---|---|---|---|
-| GET | `/features` | ✅ เข้า | service หลัก โหลดตอนเปิดหน้า และตอนมี Realtime event |
-| GET | `/features/{id}` | ✅ เข้า | ดึง feature ทีละตัวตอนมี Realtime event |
+| GET | `/features` (โหลดครั้งแรก / กดลองใหม่) | ✅ เข้า | service หลัก ข้อมูลที่แสดงบนแผนที่ — นับ 1 ครั้งต่อการเปิดแอป |
+| GET | `/features` (โหลดซ้ำเบื้องหลัง) | ❌ ไม่เข้า | กลับมาที่แท็บ / focus / Realtime ต่อใหม่ — ระบบโหลดเองกันข้อมูลตกหล่น ผู้ใช้ไม่ได้กด (`listFeatures(direct)` ใน `api.ts`) |
+| GET | `/features/{id}` | ❌ ไม่เข้า | ทุกเครื่องใน group ยิงอัตโนมัติเมื่อคนอื่นบันทึก (Realtime event) |
 | POST | `/features` | ✅ เข้า | ผู้ใช้วาดแล้วบันทึกเอง |
 | DELETE | `/features/{id}` | ✅ เข้า | ผู้ใช้กดลบเอง |
 | PATCH | `/features/{id}` | ❌ ไม่เข้า | Gateway ไม่มี PATCH (ตอบ 405) |
@@ -53,7 +54,7 @@ Path ในตาราง = path ที่ลงทะเบียนใน Con
 | GET | `/me` | ❌ ไม่เข้า (ยังรอตัดสินใจ) | ใช้ยืนยันว่า login สำเร็จ — ถ้า Gateway พังทั้งหน้าจะขึ้น error |
 | PATCH | `/group` | ❌ ไม่เข้า | Gateway ไม่มี PATCH |
 | POST | `/group/leave` | ✅ เข้า | ผู้ใช้กดออกจาก group เอง |
-| GET | `/invitations` | ✅ เข้า | เรียกตอนมี Realtime event เท่านั้น ไม่ poll |
+| GET | `/invitations` | ❌ ไม่เข้า | โหลดเองตอนเปิดหน้า + ตอนมี Realtime event ผู้ใช้ไม่ได้กด |
 | POST | `/invitations` | ✅ เข้า | ผู้ใช้กดเชิญเอง |
 | POST | `/invitations/{id}/{action}` | ✅ เข้า | ผู้ใช้กดตอบรับหรือปฏิเสธ (`action` = accept / reject) |
 
@@ -61,7 +62,7 @@ Path ในตาราง = path ที่ลงทะเบียนใน Con
 
 | Method | Path | Gateway | เหตุผล |
 |---|---|---|---|
-| GET | `/notifications` | ✅ เข้า | เรียกตอนมี Realtime event หรือเปิดกระดิ่ง — ใส่ `limit=100` เป็นค่าคงที่ใน Upstream URL (Parameters ของ Gateway เป็นค่าคงที่ และเว็บส่ง 100 เสมอ) |
+| GET | `/notifications` | ❌ ไม่เข้า | โหลดเองตอนเปิดหน้า + ตอนมี Realtime event ผู้ใช้ไม่ได้กด |
 | POST | `/notifications/read` | ✅ เข้า | เกิดตอนเปิดกระดิ่ง |
 | DELETE | `/notifications` | ✅ เข้า | ผู้ใช้กดล้างเอง |
 
@@ -84,14 +85,14 @@ Path ในตาราง = path ที่ลงทะเบียนใน Con
 
 ## สรุป
 
-- ✅ เข้า Gateway: **20** แถว
-- ❌ ไม่เข้า: **13** แถว — PATCH 5, poll 2, login 2, health 1, `/me` 1, keepalive 1, endpoint ของ ORYCA 1
+- ✅ เข้า Gateway: **17** แถว
+- ❌ ไม่เข้า: **17** แถว — PATCH 5, Realtime event 3, poll 2, login 2, โหลดซ้ำเบื้องหลัง 1, health 1, `/me` 1, keepalive 1, endpoint ของ ORYCA 1
 - ➖ ไม่ลงทะเบียน: 1 แถว (PUT `/features/{id}` ที่เว็บไม่ได้ใช้)
 
 ## สิ่งที่ต้องทำให้ตรงกับตารางนี้
 
-- **เว็บ (`apps/web/src/gatewayRules.ts`)** — กติกาแบบ `{ pattern, methods }` ทีละแถวตามตารางนี้ (เปิดครบแล้ว — เพิ่มกติกาใหม่ต้องลงทะเบียน path + method เดียวกันใน Console ก่อน ไม่งั้นได้ 404); คำขอแบบ `keepalive` เรียกตรงเสมอ (`gatewayUrl` ใน `api.ts`)
-- **Console** — path `/layers` และ `/related-records` เลือกชิป method เฉพาะ POST ห้ามเลือก GET; path ที่มี `{id}` เลือกเฉพาะ DELETE
+- **เว็บ (`apps/web/src/gatewayRules.ts`)** — กติกาแบบ `{ pattern, methods }` ทีละแถวตามตารางนี้ (เปิดครบแล้ว — เพิ่มกติกาใหม่ต้องลงทะเบียน path + method เดียวกันใน Console ก่อน ไม่งั้นได้ 404); คำขอแบบ `keepalive` และ `GET /features` ที่โหลดซ้ำเบื้องหลัง (`direct`) เรียกตรงเสมอ (`gatewayUrl` ใน `api.ts`)
+- **Console** — path `/layers` และ `/related-records` เลือกชิป method เฉพาะ POST ห้ามเลือก GET; path ที่มี `{id}` เลือกเฉพาะ DELETE; `/layer-preferences` เลือก GET + PUT (ลงทะเบียน PUT แล้ว)
 - **API** — ไม่ต้องแก้ (`auth.ts` รับ ORYCA access_token ได้ทุก route อยู่แล้ว)
 - **ข้อควรรู้** — ทุก path ที่ผ่าน Gateway ถ้าได้ 401 (ต่ออายุแล้วยังไม่ผ่าน) เว็บจะออกจากระบบทันที — path ยิ่งมากยิ่งมีโอกาสโดนเด้งออก
 - **นำ GET `/layers`, GET `/related-records` เข้าเมื่อเลิก poll** (เปิด Realtime ของตารางพวกนี้ใน Supabase แทน)

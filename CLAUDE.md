@@ -39,7 +39,7 @@ apps/web/src/
   App.tsx                     state หลักทั้งหมด (items, selection, draw, guest, save/remove/edit) — ไฟล์ใหญ่
   lib/oryca.ts                Login ผ่าน ORYCA (oidc-client-ts, Public + PKCE) — redirect /auth/callback → components/OrycaCallback.tsx (main.tsx เช็ก path, ไม่มี router)
   api.ts                      fetch wrapper + Bearer token, listFeatures/createFeature/patchFeature/deleteFeature
-                              request(): ตรงกติกาใน gatewayRules.ts + มี ORYCA token + ตั้ง ORYCA_GATEWAY_BASE_URL → ไป Gateway (แทน /api ด้วย base, 401 → ต่ออายุแล้วยิงซ้ำ); ไม่ตรง / keepalive / ไม่มี ORYCA token → /api ตรง
+                              request(): ตรงกติกาใน gatewayRules.ts + มี ORYCA token + ตั้ง ORYCA_GATEWAY_BASE_URL → ไป Gateway (แทน /api ด้วย base, 401 → ต่ออายุแล้วยิงซ้ำ); ไม่ตรง / keepalive / direct (GET /features ที่โหลดซ้ำเบื้องหลัง — ผ่าน Gateway เฉพาะโหลดครั้งแรก) / ไม่มี ORYCA token → /api ตรง
   gatewayRules.ts             GATEWAY_RULES: path (regex) + method ที่เรียกผ่าน ORYCA Gateway (เฉพาะสิ่งที่ผู้ใช้กดเอง: features, layers, ตารางย่อย, group/คำเชิญ, การแจ้งเตือน, GET+PUT layer-preferences — ไม่ใส่ PATCH / poll / Realtime / me / auth) — ตรงกับ docs/gateway-paths.md
   lib/orycaClient.ts          UserManager ของ ORYCA (sessionStorage) + orycaAccessToken / renewOrycaToken — แยกจาก lib/oryca.ts กัน import วนกับ api.ts
   components/MapView.tsx      สร้างแผนที่ MapLibre + mapbox-gl-draw (setWorkerUrl + prewarm, fallback เป็น OSM PNG)

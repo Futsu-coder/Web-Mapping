@@ -9,7 +9,7 @@
  *   GET /invitations, GET /notifications (โหลดเองตอนเปิดหน้า + ตอนมี Realtime event)
  * - ห้ามใส่ PATCH — Gateway ไม่มี method นี้ (ตอบ 405)
  * - ไม่ใส่ /me, /auth/* — ถ้า Gateway พังผู้ใช้จะติดอยู่ / ตอนเรียกยังไม่มี ORYCA token
- * - คำขอแบบ keepalive (ส่งตอนปิดแท็บ) เรียกตรงเสมอ ไม่ต้องเขียนกติกา (ดู gatewayUrl ใน api.ts)
+ * - คำขอแบบ keepalive (ส่งตอนปิดแท็บ) และ direct (โหลดซ้ำเบื้องหลัง) เรียกตรงเสมอ ไม่ต้องเขียนกติกา (ดู gatewayUrl ใน api.ts)
  */
 export type GatewayRule = {
   pattern: RegExp;
@@ -18,7 +18,7 @@ export type GatewayRule = {
 
 export const GATEWAY_RULES: readonly GatewayRule[] = [
   // ===== 1. Features =====
-  // GET  /features       = จำนวนครั้งที่โหลดข้อมูลแผนที่ (เปิดหน้า + กลับมาที่แท็บ)
+  // GET  /features       = จำนวนครั้งที่เปิดแอป (โหลดครั้งแรก + กดลองใหม่) — โหลดซ้ำเบื้องหลังเรียกตรง (listFeatures(direct) ใน api.ts)
   // POST /features       = ผู้ใช้สร้าง feature กี่อัน (Point/LineString/Polygon นับรวมกัน)
   { pattern: /^\/api\/features$/, methods: ["GET", "POST"] },
   // DELETE /features/{id} = ผู้ใช้ลบ feature กี่อัน (GET /features/{id} ไม่เข้า — ดูหัวไฟล์)

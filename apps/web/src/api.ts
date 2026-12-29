@@ -42,9 +42,10 @@ const GATEWAY_BASE = (import.meta.env.VITE_ORYCA_GATEWAY_BASE_URL as string | un
  * URL ของ Gateway สำหรับ request นี้ (แทน /api ด้วย base) — ไม่ผ่าน Gateway → null
  * path + method ที่เข้า Gateway อยู่ใน gatewayRules.ts
  * keepalive (ส่งตอนปิดแท็บ) เรียกตรงเสมอ: ต่ออายุ token ไม่ทัน + keepalive ข้าม origin อาจไม่ผ่าน CORS preflight
+ * direct = ผู้เรียกขอเรียกตรงเอง (โหลดซ้ำเบื้องหลังที่ระบบทำเอง ไม่ใช่ผู้ใช้กด → ไม่ให้ Gateway นับ/กินโควตา)
  */
-function gatewayUrl(url: string, method: string, keepalive = false): string | null {
-  if (!GATEWAY_BASE || keepalive || !matchesGateway(url, method)) return null;
+function gatewayUrl(url: string, method: string, keepalive = false, direct = false): string | null {
+  if (!GATEWAY_BASE || keepalive || direct || !matchesGateway(url, method)) return null;
   return GATEWAY_BASE + url.slice("/api".length);
 }
 
@@ -57,9 +58,9 @@ function gatewayError(status: number): string {
   return `ORYCA Gateway ตอบ ${status}`;
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit, direct = false): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
-  const viaGateway = gatewayUrl(url, method, init?.keepalive);
+  const viaGateway = gatewayUrl(url, method, init?.keepalive, direct);
   if (viaGateway) {
     const oryca = await orycaAccessToken();
     if (oryca.state === "ok") return requestGateway<T>(viaGateway, init, oryca.token);
@@ -133,8 +134,9 @@ const toBody = (geometry: GeoJSON.Geometry, props: FeatureProps) => ({
 const deletedIds = new Set<number>();
 export const markDeleted = (id: number) => void deletedIds.add(id);
 
-export const listFeatures = () =>
-  request<GeoJSON.FeatureCollection>(BASE).then((c) =>
+/** direct = โหลดซ้ำเบื้องหลัง (กลับมาที่แท็บ / Realtime ต่อใหม่) → เรียก /api ตรง; โหลดครั้งแรก/ลองใหม่ = ผ่าน Gateway */
+export const listFeatures = (direct = false) =>
+  request<GeoJSON.FeatureCollection>(BASE, undefined, direct).then((c) =>
     (c.features as ApiFeature[]).filter((f) => !deletedIds.has(f.id)),
   );
 
