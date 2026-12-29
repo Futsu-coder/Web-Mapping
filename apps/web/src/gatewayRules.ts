@@ -60,7 +60,9 @@ export const GATEWAY_RULES: readonly GatewayRule[] = [
 
   // ===== 7. ลำดับ / การซ่อน layer =====
   // GET /layer-preferences = จำนวนครั้งที่เปิดแอป (เรียกครั้งเดียวต่อการเปิดหน้า)
-  { pattern: /^\/api\/layer-preferences$/, methods: ["GET"] },
+  // PUT /layer-preferences = ผู้ใช้เรียง/ซ่อน layer กี่ครั้ง (ลากหลายครั้งติดกันรวมเป็นครั้งเดียว — debounce 600ms)
+  //   ตอนปิดแท็บส่งแบบ keepalive → เรียกตรงเอง ไม่นับ
+  { pattern: /^\/api\/layer-preferences$/, methods: ["GET", "PUT"] },
 ];
 
 /** request นี้ต้องผ่าน Gateway ไหม (url ฝั่งเว็บ เช่น /api/features/12?x=1 — query ไม่นำมาเทียบ) */

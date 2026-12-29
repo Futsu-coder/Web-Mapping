@@ -90,7 +90,7 @@ Path ในตาราง = path ที่ลงทะเบียนใน Con
 
 ## สิ่งที่ต้องทำให้ตรงกับตารางนี้
 
-- **เว็บ (`apps/web/src/gatewayRules.ts`)** — กติกาแบบ `{ pattern, methods }` ทีละแถวตามตารางนี้ (features เปิดแล้ว ที่เหลือเขียนไว้เป็นคอมเมนต์ ลงทะเบียนใน Console แล้วค่อยเอาคอมเมนต์ออก); คำขอแบบ `keepalive` เรียกตรงเสมอ (`gatewayUrl` ใน `api.ts`)
+- **เว็บ (`apps/web/src/gatewayRules.ts`)** — กติกาแบบ `{ pattern, methods }` ทีละแถวตามตารางนี้ (เปิดครบแล้ว — เพิ่มกติกาใหม่ต้องลงทะเบียน path + method เดียวกันใน Console ก่อน ไม่งั้นได้ 404); คำขอแบบ `keepalive` เรียกตรงเสมอ (`gatewayUrl` ใน `api.ts`)
 - **Console** — path `/layers` และ `/related-records` เลือกชิป method เฉพาะ POST ห้ามเลือก GET; path ที่มี `{id}` เลือกเฉพาะ DELETE
 - **API** — ไม่ต้องแก้ (`auth.ts` รับ ORYCA access_token ได้ทุก route อยู่แล้ว)
 - **ข้อควรรู้** — ทุก path ที่ผ่าน Gateway ถ้าได้ 401 (ต่ออายุแล้วยังไม่ผ่าน) เว็บจะออกจากระบบทันที — path ยิ่งมากยิ่งมีโอกาสโดนเด้งออก
