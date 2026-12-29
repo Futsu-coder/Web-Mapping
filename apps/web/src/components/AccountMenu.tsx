@@ -47,9 +47,9 @@ export default function AccountMenu({
   onLogout: () => void;
   /** โหลด me ใหม่ (หลังเชิญ / ออกจาก group / เปลี่ยนชื่อ) */
   onRefresh: () => Promise<void>;
-  /** ข้อมูลยังโหลดไม่ครบ (บัญชี/feature/layer) → กดเปิดเมนูได้ แต่เนื้อหาเป็น skeleton */
+  /** บัญชี (/api/me) ยังไม่มา → กดเปิดเมนูได้ แต่เนื้อหาเป็น skeleton (ไม่รอ feature/layer) */
   loading?: boolean;
-  /** โหลดไม่สำเร็จ (ค้างเป็นแถบเทา) → ใต้แถบเทามีปุ่มออกจากระบบ */
+  /** โหลดบัญชีไม่สำเร็จ (ค้างเป็นแถบเทา) → ใต้แถบเทามีปุ่มออกจากระบบ */
   failed?: boolean;
   className?: string;
 }) {
@@ -136,7 +136,7 @@ export default function AccountMenu({
         <PopoverTrigger asChild>
           <Button variant="ghost" aria-label="บัญชีและกลุ่ม" className="h-8 gap-2 rounded-full pr-3 pl-0">
             {loading ? (
-              // บัญชีมาแล้วแต่ยังรอข้อมูลอื่น → แถบเทาต่อ (โผล่ชื่อจริงพร้อมส่วนอื่นเมื่อโหลดครบ)
+              // ด่านสำรอง: มี me แต่ parent ยังบอก loading → แถบเทา
               <>
                 <Skeleton className="size-8 rounded-full" />
                 <Skeleton className="hidden h-4 w-20 sm:block" />
